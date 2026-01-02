@@ -30,8 +30,8 @@ WORKDIR ${APP_HOME}
 
 ENV PYTHONPATH=${APP_HOME} \
     SUMO_HOME=/usr/share/sumo \
-    SUMO_CONFIG_FILE=/srv/sumo-data/config/osm.sumocfg \
-    SUMO_GUI=0 \
+    SUMO_CONFIG_FILE=/srv/client/config/osm.sumocfg \
+    SUMO_GUI=1 \
     SUMO_STEP_LENGTH=1.0 \
     SUMO_WARMUP_STEPS=300 \
     SUMO_CLIENT_BASE_DIR=/srv/sumo-data \

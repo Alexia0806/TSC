@@ -84,64 +84,10 @@ def start_mcp():
         simulator.start()
     except Exception as exc:  # noqa: BLE001
         logger.warning("SUMO 模拟器启动失败，继续启动 MCP: {}", exc)
-    _maybe_start_cycle_publisher()
-    _start_mock_flow_publisher()
+    # _maybe_start_cycle_publisher()
     # 监听 0.0.0.0，确保容器内服务可通过宿主端口映射访问
     mcp.run(transport="http", host="0.0.0.0", port=8013)
 
-
-def _maybe_start_cycle_publisher():
-    try:
-        from support.sumo_support import auto_publish_cycle_start_time
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("周期开始时间推送不可用，已跳过: {}", exc)
-        return
-    auto_publish_cycle_start_time()
-
-
-def _start_mock_flow_publisher():
-    """每秒从 SUMO 模拟采集一次车流，推送到后端的 create_traffic_flow_record 接口。"""
-    try:
-        from config.crossing_caches import get_all_crossings
-        from traffic_common.utils.phase_labels import get_phase_mapping
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("模拟采集模块不可用，已跳过: {}", exc)
-        return
-
-    def worker():
-        while True:
-            try:
-                for crossing in get_all_crossings().values():
-                    crossing_id = crossing.id
-                    batch_id = int(time.time())
-                    phase_map = get_phase_mapping(crossing_id)
-                    if not phase_map:
-                        continue
-                    for camera_phase in sorted(phase_map.keys()):
-                        payload = {
-                            "crossing_id": crossing_id,
-                            "batch_id": batch_id,
-                            "phase": int(camera_phase),
-                            "camera_ip": None,
-                            "through_car": random.randint(0, 20),
-                            "left_car": random.randint(0, 15),
-                            "data_type": 1,
-                        }
-                        try:
-                            requests.post(
-                                FLOW_POST_URL,
-                                json=payload,
-                                timeout=1.5,
-                            )
-                        except Exception as exc:  # noqa: BLE001
-                            logger.debug("模拟采集发送失败 crossing_id={}, payload={}, err={}", crossing_id, payload, exc)
-                time.sleep(1)
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("模拟采集线程异常: {}", exc)
-                time.sleep(1)
-
-    t = threading.Thread(target=worker, daemon=True)
-    t.start()
 
 
 if __name__ == "__main__":

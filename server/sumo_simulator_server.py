@@ -1,4 +1,5 @@
 import os
+import shlex
 import threading
 import time
 from datetime import datetime, timedelta
@@ -47,13 +48,17 @@ def _resolve_config_path() -> Path:
     if config_from_env:
         path = Path(config_from_env).expanduser().resolve()
     else:
-        container_path = Path("/srv/sumo-data/config/osm.sumocfg")
-        local_path = Path(__file__).resolve().parents[1] / "config" / "osm.sumocfg"
-        path = container_path if container_path.exists() else local_path
+        candidates = [
+            Path("/srv/client/config/osm.sumocfg"),
+            Path("/srv/sumo-data/config/osm.sumocfg"),
+            Path(__file__).resolve().parents[1] / "config" / "osm.sumocfg",
+        ]
+        path = next((candidate for candidate in candidates if candidate.exists()), candidates[-1])
 
     if not path.exists():
         raise FileNotFoundError(f"SUMO配置文件未找到: {path}")
 
+    logger.info("SUMO 配置文件路径: {}", path)
     return path
 
 
@@ -73,6 +78,7 @@ class SumoSimulator:
 
     def __init__(self, config_file):
         self.config_file = config_file
+        self.work_dir = str(Path(self.config_file).parent)
         self.gui = os.getenv("SUMO_GUI", "0") in ("1", "true", "TRUE", "True")
         self.warmup_steps = int(os.getenv("SUMO_WARMUP_STEPS", "300"))
         self.step_length = os.getenv("SUMO_STEP_LENGTH", "1.0")
@@ -93,9 +99,29 @@ class SumoSimulator:
             "--start",
             "--quit-on-end",
         ]
+        if self.gui:
+            gui_settings = os.getenv("SUMO_GUI_SETTINGS_FILE")
+            if gui_settings:
+                sumo_cmd += ["-g", gui_settings]
+
+            window_size = os.getenv("SUMO_WINDOW_SIZE")
+            if window_size:
+                sumo_cmd += ["--window-size", window_size]
+
+            window_pos = os.getenv("SUMO_WINDOW_POS")
+            if window_pos:
+                sumo_cmd += ["--window-pos", window_pos]
+
+            gui_args = os.getenv("SUMO_GUI_ARGS")
+            if gui_args:
+                sumo_cmd += shlex.split(gui_args)
+
+        extra_args = os.getenv("SUMO_EXTRA_ARGS")
+        if extra_args:
+            sumo_cmd += shlex.split(extra_args)
         logger.info("Starting SUMO with command: {}", " ".join(sumo_cmd))
         # 启动SUMO
-        self._start_with_retry(sumo_cmd, sumo_binary)
+        self._start_with_retry(sumo_cmd, sumo_binary, cwd=self.work_dir)
 
         # 预热阶段
         for i in range(self.warmup_steps):
@@ -114,15 +140,15 @@ class SumoSimulator:
     def stop(self):
         self.run_flag = False
 
-    def _start_with_retry(self, sumo_cmd, sumo_binary):
+    def _start_with_retry(self, sumo_cmd, sumo_binary, cwd=None):
         if not self.gui:
-            traci.start(sumo_cmd)
+            self._start_traci(sumo_cmd, cwd=cwd)
             return
 
         retry = 0
         while True:
             try:
-                traci.start(sumo_cmd)
+                self._start_traci(sumo_cmd, cwd=cwd)
                 if retry > 0:
                     logger.info("sumo-gui 第 {} 次重试后启动成功", retry)
                 return
@@ -134,6 +160,19 @@ class SumoSimulator:
                     retry,
                 )
                 time.sleep(1)
+
+    @staticmethod
+    def _start_traci(sumo_cmd, cwd=None):
+        if cwd is None:
+            traci.start(sumo_cmd)
+            return
+        try:
+            traci.start(sumo_cmd, cwd=cwd)
+        except TypeError as exc:
+            if "unexpected keyword argument 'cwd'" in str(exc):
+                traci.start(sumo_cmd)
+                return
+            raise
 
     def query_current_phase(self, sumo_crossing_id: int):
         try:
