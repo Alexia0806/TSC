@@ -25,8 +25,26 @@ RUN_ARGS="${RUN_ARGS:-}"
 HOST_OS="$(uname -s)"
 
 if [[ "${HOST_OS}" == "Darwin" ]]; then
+  if [[ "${RUN}" == "1" && "${MACOS_XQUARTZ_CHECK:-1}" == "1" ]]; then
+    if open -Ra XQuartz >/dev/null 2>&1; then
+      enable_iglx="$(defaults read org.xquartz.X11 enable_iglx 2>/dev/null || true)"
+      allow_insecure_glx="$(defaults read org.xquartz.X11 allow_insecure_glx 2>/dev/null || true)"
+      nolisten_tcp="$(defaults read org.xquartz.X11 nolisten_tcp 2>/dev/null || true)"
+      if [[ "${enable_iglx}" != "1" || "${allow_insecure_glx}" != "1" || "${nolisten_tcp}" == "1" ]]; then
+        echo "[publish] XQuartz not configured for Docker GUI. Run once: bash docker/setup_xquartz.sh" >&2
+      fi
+      if ! pgrep -x XQuartz >/dev/null 2>&1; then
+        echo "[publish] XQuartz is not running. Start it: open -a XQuartz" >&2
+      fi
+    else
+      echo "[publish] XQuartz not found. Install it, then run: bash docker/setup_xquartz.sh" >&2
+    fi
+  fi
   if [[ "${RUN_ARGS}" != *"DISPLAY="* ]]; then
     RUN_ARGS+=" -e DISPLAY=host.docker.internal:0"
+  fi
+  if [[ "${RUN_ARGS}" != *"SUMO_GUI="* ]]; then
+    RUN_ARGS+=" -e SUMO_GUI=1"
   fi
   if [[ "${RUN_ARGS}" != *"QT_X11_NO_MITSHM"* ]]; then
     RUN_ARGS+=" -e QT_X11_NO_MITSHM=1"
@@ -48,13 +66,6 @@ if [[ "${HOST_OS}" == "Darwin" ]]; then
   fi
   if [[ "${RUN_ARGS}" != *"MESA_GLSL_VERSION_OVERRIDE"* ]]; then
     RUN_ARGS+=" -e MESA_GLSL_VERSION_OVERRIDE=110"
-  fi
-  if command -v xhost >/dev/null 2>&1; then
-    if ! xhost + 127.0.0.1 >/dev/null 2>&1; then
-      echo "[publish] XQuartz not ready. Start XQuartz, then run: xhost + 127.0.0.1" >&2
-    fi
-  else
-    echo "[publish] xhost not found. Install/enable XQuartz for GUI." >&2
   fi
 fi
 
