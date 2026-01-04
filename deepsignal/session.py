@@ -3,6 +3,9 @@ from __future__ import annotations
 import os
 import math
 import json
+import socket
+import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from shutil import which
@@ -40,6 +43,26 @@ def _ensure_sumo_home() -> str:
         return str(candidate)
 
     raise EnvironmentError("SUMO not found. Set SUMO_HOME or ensure sumo is in PATH.")
+
+
+def _connect_traci_quiet(
+    *,
+    host: str,
+    port: int,
+    label: str,
+    proc: subprocess.Popen,
+    num_retries: int,
+    wait_between_retries: float,
+) -> traci.Connection:
+    for _ in range(int(num_retries) + 1):
+        try:
+            return traci.connection.Connection(host, port, proc, None, True, label)
+        except (OSError, socket.error):
+            if proc.poll() is not None:
+                raise RuntimeError("TraCI server already finished") from None
+            if wait_between_retries > 0:
+                time.sleep(wait_between_retries)
+    raise RuntimeError(f"Could not connect to TraCI server in {int(num_retries) + 1} tries")
 
 
 def _lane_mean_waiting_time(conn: traci.Connection, lane_id: str) -> float:
@@ -138,13 +161,36 @@ class SumoSession:
 
         logger.info("Starting SUMO session {} with {}", self.session_id, " ".join(sumo_cmd))
 
-        original_cwd = os.getcwd()
+        if traci.connection.has(self.session_id):
+            raise RuntimeError(f"TraCI connection '{self.session_id}' is already active")
+
+        retry_delay_s = float(os.getenv("DEEPSIGNAL_TRACI_RETRY_DELAY_S", "0.05"))
+        num_retries = int(os.getenv("DEEPSIGNAL_TRACI_NUM_RETRIES", "1200"))
+
+        sumo_port = traci.getFreeSocketPort()
+        sumo_cmd = sumo_cmd + ["--remote-port", str(sumo_port)]
+        sumo_proc = subprocess.Popen(sumo_cmd, cwd=str(cfg_path.parent))
         try:
-            os.chdir(str(cfg_path.parent))
-            traci.start(sumo_cmd, label=self.session_id, doSwitch=False)
-            self._conn = traci.getConnection(self.session_id)
-        finally:
-            os.chdir(original_cwd)
+            conn = _connect_traci_quiet(
+                host="localhost",
+                port=sumo_port,
+                label=self.session_id,
+                proc=sumo_proc,
+                num_retries=num_retries,
+                wait_between_retries=retry_delay_s,
+            )
+            conn.getVersion()
+            self._conn = conn
+        except Exception:
+            try:
+                sumo_proc.terminate()
+                sumo_proc.wait(timeout=5)
+            except Exception:
+                try:
+                    sumo_proc.kill()
+                except Exception:
+                    pass
+            raise
 
         warmup_steps = _seconds_to_steps(self.scenario.warmup_seconds, self.scenario.step_length)
         if warmup_steps > 0:

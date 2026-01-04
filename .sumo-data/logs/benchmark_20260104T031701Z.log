@@ -10,3 +10,13 @@
  Retrying in 1 seconds
 2026-01-04 11:37:58.515 | INFO     | deepsignal.session:start:139 - Starting SUMO session germany-motorways_run_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/germany-motorways/run.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
  Retrying in 1 seconds
+2026-01-04 11:55:20.891 | INFO     | deepsignal.session:start:139 - Starting SUMO session port_tutorials_port_brunswick_osm_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/port_tutorials/port_brunswick/osm.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 12:03:48.382 | INFO     | deepsignal.session:start:139 - Starting SUMO session port_tutorials_port_luebeck_port_tutorial_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/port_tutorials/port_lübeck/port_tutorial.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 12:08:30.501 | INFO     | deepsignal.session:start:139 - Starting SUMO session Wildau_flow1_Spaet_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/Wildau/flow1_Spaet.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 12:19:01.876 | INFO     | deepsignal.session:start:139 - Starting SUMO session BadHersfeld_osm_duarouter_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/BadHersfeld/osm/duarouter.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 13:12:34.339 | INFO     | deepsignal.session:start:139 - Starting SUMO session BadHersfeld_osm_osm_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/BadHersfeld/osm/osm.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
