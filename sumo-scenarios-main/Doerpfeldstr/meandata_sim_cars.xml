@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-01-04 11:33:49 by Eclipse SUMO GUI Version 1.24.0
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+
+    <input>
+        <net-file value="/srv/client/sumo-scenarios-main/Doerpfeldstr/net.net.xml.gz"/>
+        <route-files value="/srv/client/sumo-scenarios-main/Doerpfeldstr/samplertrips.rou.xml,/srv/client/sumo-scenarios-main/Doerpfeldstr/samplertrips_bike.rou.xml,/srv/client/sumo-scenarios-main/Doerpfeldstr/parking_heavy.rou.xml,/srv/client/sumo-scenarios-main/Doerpfeldstr/parking_vehicle.rou.xml,/srv/client/sumo-scenarios-main/Doerpfeldstr/pt_lines.rou.xml"/>
+        <additional-files value="/srv/client/sumo-scenarios-main/Doerpfeldstr/vtypes.add.xml,/srv/client/sumo-scenarios-main/Doerpfeldstr/additional_bike.add.xml,/srv/client/sumo-scenarios-main/Doerpfeldstr/additional.add.xml,/srv/client/sumo-scenarios-main/Doerpfeldstr/stops.add.xml,/srv/client/sumo-scenarios-main/Doerpfeldstr/tram_tls.add.xml"/>
+    </input>
+
+    <time>
+        <begin value="50300"/>
+        <end value="54100"/>
+        <step-length value="1.0"/>
+    </time>
+
+    <processing>
+        <time-to-teleport value="100"/>
+        <time-to-teleport.bidi value="70"/>
+    </processing>
+
+    <report>
+        <no-warnings value="true"/>
+        <duration-log.statistics value="true"/>
+    </report>
+
+    <traci_server>
+        <remote-port value="33183"/>
+    </traci_server>
+
+    <random_number>
+        <seed value="0"/>
+    </random_number>
+
+    <gui_only>
+        <quit-on-end value="true"/>
+        <start value="true"/>
+    </gui_only>
+
+</sumoConfiguration>
+-->
+
+<meandata xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/meandata_file.xsd">
+    <interval begin="50300.00" end="54100.00" id="sim_cars">
+        <edge id="178028204#9" sampledSeconds="1138.87" traveltime="3.52" overlapTraveltime="4.45" density="49.13" laneDensity="24.57" occupancy="9.77" waitingTime="603.00" timeLoss="792.76" speed="2.49" speedRelative="0.30" departed="0" arrived="71" entered="266" left="195" laneChangedFrom="7" laneChangedTo="7"/>
+        <edge id="-178028204#9" sampledSeconds="8746.89" traveltime="23.25" overlapTraveltime="24.48" density="36.69" laneDensity="18.34" occupancy="8.80" waitingTime="2462.00" timeLoss="4350.96" speed="2.77" speedRelative="0.33" departed="15" arrived="12" entered="345" left="347" laneChangedFrom="193" laneChangedTo="193"/>
+        <edge id="-147053824#2" sampledSeconds="6559.15" traveltime="12.94" overlapTraveltime="13.62" density="17.17" laneDensity="8.58" occupancy="4.10" waitingTime="376.00" timeLoss="2862.60" speed="7.75" speedRelative="0.56" departed="0" arrived="21" entered="482" left="460" laneChangedFrom="5" laneChangedTo="5"/>
+        <edge id="147053824#2" sampledSeconds="1800.41" traveltime="10.36" overlapTraveltime="11.79" density="4.71" laneDensity="2.36" occupancy="1.06" waitingTime="192.00" timeLoss="380.17" speed="8.95" speedRelative="0.64" departed="7" arrived="2" entered="146" left="151" laneChangedFrom="19" laneChangedTo="19"/>
+    </interval>
+</meandata>

@@ -19,3 +19,7 @@ dist/
 
 .DS_Store
 *.tar
+
+# Local runtime data
+.sumo-data/logs/
+.sumo-data/runs/
