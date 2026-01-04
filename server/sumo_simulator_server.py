@@ -82,6 +82,7 @@ class SumoSimulator:
         self.gui = os.getenv("SUMO_GUI", "0") in ("1", "true", "TRUE", "True")
         self.warmup_steps = int(os.getenv("SUMO_WARMUP_STEPS", "300"))
         self.step_length = os.getenv("SUMO_STEP_LENGTH", "1.0")
+        self.step_sleep_seconds = float(os.getenv("SUMO_STEP_SLEEP_SECONDS", "0"))
 
         if not os.path.exists(self.config_file):
             raise FileNotFoundError(f"SUMO配置文件未找到: {self.config_file}")
@@ -135,7 +136,8 @@ class SumoSimulator:
     def run_async(self):
         while self.run_flag:
             traci.simulationStep()
-            time.sleep(1)
+            if self.step_sleep_seconds > 0:
+                time.sleep(self.step_sleep_seconds)
 
     def stop(self):
         self.run_flag = False

@@ -19,7 +19,7 @@ DETACH="${DETACH:-1}"
 AUTO_REMOVE="${AUTO_REMOVE:-0}"
 STOP_EXISTING="${STOP_EXISTING:-1}"
 CONTAINER_NAME="${CONTAINER_NAME:-${IMAGE_NAME//\//-}-${IMAGE_TAG}}"
-PORT="${PORT:-8013}"
+PORT="${PORT:-8014}"
 CONTAINER_PORT="${CONTAINER_PORT:-8013}"
 RUN_ARGS="${RUN_ARGS:-}"
 HOST_OS="$(uname -s)"
@@ -27,6 +27,27 @@ HOST_OS="$(uname -s)"
 HOST_DATA_DIR="${SUMO_CLIENT_DATA_DIR:-${ROOT_DIR}/.sumo-data}"
 HOST_SCENARIOS_DIR="${SUMO_SCENARIOS_DIR:-${ROOT_DIR}/sumo-scenarios-main}"
 SCENARIOS_READONLY="${SCENARIOS_READONLY:-0}"
+
+AUTO_BENCHMARK="${AUTO_BENCHMARK:-1}"
+AUTO_SELECT_TARGETS="${AUTO_SELECT_TARGETS:-1}"
+BENCHMARK_SEEDS="${BENCHMARK_SEEDS:-0}"
+BENCHMARK_RUN_ID="${BENCHMARK_RUN_ID:-}"
+BENCHMARK_GUI="${BENCHMARK_GUI:-}"
+BENCHMARK_SAVE_BY_SEED="${BENCHMARK_SAVE_BY_SEED:-0}"
+BENCHMARK_SCENARIOS_PATH="${BENCHMARK_SCENARIOS_PATH:-/srv/sumo-data/config/scenarios.yaml}"
+BENCHMARK_MODELS_PATH="${BENCHMARK_MODELS_PATH:-/srv/sumo-data/config/models.yaml}"
+BENCHMARK_RUNS_ROOT="${BENCHMARK_RUNS_ROOT:-/srv/sumo-data/runs}"
+BENCHMARK_PY="${BENCHMARK_PY:-/srv/client/.venv/bin/python}"
+BENCHMARK_LOG_DIR="${BENCHMARK_LOG_DIR:-${HOST_DATA_DIR}/logs}"
+BENCHMARK_LOG_FILE="${BENCHMARK_LOG_FILE:-}"
+
+if [[ -z "${BENCHMARK_GUI}" ]]; then
+  if [[ "${HOST_OS}" == "Darwin" ]]; then
+    BENCHMARK_GUI="1"
+  else
+    BENCHMARK_GUI="0"
+  fi
+fi
 
 if [[ "${HOST_OS}" == "Darwin" ]]; then
   if [[ "${RUN}" == "1" && "${MACOS_XQUARTZ_CHECK:-1}" == "1" ]]; then
@@ -37,7 +58,7 @@ if [[ "${HOST_OS}" == "Darwin" ]]; then
       if [[ "${enable_iglx}" != "1" || "${allow_insecure_glx}" != "1" || "${nolisten_tcp}" == "1" ]]; then
         echo "[publish] XQuartz not configured for Docker GUI. Run once: bash docker/setup_xquartz.sh" >&2
       fi
-      if ! pgrep -x XQuartz >/dev/null 2>&1; then
+      if ! (pgrep -x XQuartz >/dev/null 2>&1 || pgrep -x X11.bin >/dev/null 2>&1 || pgrep -x Xquartz >/dev/null 2>&1); then
         echo "[publish] XQuartz is not running. Start it: open -a XQuartz" >&2
       fi
     else
@@ -139,6 +160,72 @@ if [[ "${RUN}" == "1" ]]; then
     -p "${PORT}:${CONTAINER_PORT}" \
     ${RUN_ARGS} \
     "${IMAGE_NAME}:${IMAGE_TAG}"
+
+  if [[ "${AUTO_BENCHMARK}" == "1" ]]; then
+    if [[ "${DETACH}" != "1" ]]; then
+      echo "[publish] AUTO_BENCHMARK requires DETACH=1; skipping benchmark" >&2
+    else
+      if [[ -z "${BENCHMARK_RUN_ID}" ]]; then
+        BENCHMARK_RUN_ID="benchmark_$(date -u +%Y%m%dT%H%M%SZ)"
+      fi
+      if [[ -z "${BENCHMARK_LOG_FILE}" ]]; then
+        BENCHMARK_LOG_FILE="${BENCHMARK_LOG_DIR}/${BENCHMARK_RUN_ID}.log"
+      fi
+      mkdir -p "${BENCHMARK_LOG_DIR}"
+      echo "[publish] auto benchmark: run_id=${BENCHMARK_RUN_ID} seeds=${BENCHMARK_SEEDS} gui=${BENCHMARK_GUI}"
+      echo "[publish] auto benchmark log: ${BENCHMARK_LOG_FILE}"
+
+      # Wait for container to be ready and config files to exist.
+      for _ in {1..60}; do
+        if docker exec -i "${CONTAINER_NAME}" test -f "${BENCHMARK_SCENARIOS_PATH}" >/dev/null 2>&1; then
+          break
+        fi
+        sleep 1
+      done
+
+      if [[ "${AUTO_SELECT_TARGETS}" == "1" ]]; then
+        needs_select="$(
+          docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" - "${BENCHMARK_SCENARIOS_PATH}" <<'PY'
+import sys
+from pathlib import Path
+
+import yaml
+
+p = Path(sys.argv[1])
+data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+for s in data.get("scenarios") or []:
+    tls = s.get("tls_targets") or []
+    if len(tls) != 3:
+        print("1")
+        break
+else:
+    print("0")
+PY
+        )"
+        if [[ "${needs_select}" == "1" ]]; then
+          echo "[publish] tls_targets missing; running select_targets"
+          docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" -m deepsignal.cli select_targets --scenarios "${BENCHMARK_SCENARIOS_PATH}" 2>&1 | tee -a "${BENCHMARK_LOG_FILE}"
+        fi
+      fi
+
+      bench_args=(
+        --scenarios "${BENCHMARK_SCENARIOS_PATH}"
+        --models "${BENCHMARK_MODELS_PATH}"
+        --runs-root "${BENCHMARK_RUNS_ROOT}"
+        --seeds "${BENCHMARK_SEEDS}"
+        --run-id "${BENCHMARK_RUN_ID}"
+      )
+      if [[ "${BENCHMARK_GUI}" == "1" ]]; then
+        bench_args+=(--gui)
+      fi
+      if [[ "${BENCHMARK_SAVE_BY_SEED}" == "1" ]]; then
+        bench_args+=(--save-by-seed)
+      fi
+
+      docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" -m deepsignal.cli run_benchmark "${bench_args[@]}" 2>&1 | tee -a "${BENCHMARK_LOG_FILE}"
+      echo "[publish] benchmark metrics (host): ${HOST_DATA_DIR}/runs/${BENCHMARK_RUN_ID}/metrics"
+    fi
+  fi
 fi
 
 echo "[publish] done: ${IMAGE_NAME}:${IMAGE_TAG}"

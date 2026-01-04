@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import math
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from shutil import which
@@ -12,6 +13,7 @@ from loguru import logger
 
 from deepsignal.config import ScenarioSpec
 from deepsignal.metrics import AVG_VEHICLE_LENGTH_M, LANE_LENGTH_M, TlsEpisodeMetrics, TlsMetricsCollector
+from deepsignal.utils import get_tls_program_logics
 
 
 def _ensure_sumo_home() -> str:
@@ -93,6 +95,11 @@ class SumoSession:
         self._conn: traci.Connection | None = None
         self._tls_lanes: dict[str, list[str]] = {}
         self._tls_phase_counts: dict[str, int] = {}
+        self._tls_phase_lanes: dict[str, list[list[str]]] = {}
+        self._tls_last_phase: dict[str, int] = {}
+        self._tls_phase_start_time: dict[str, float] = {}
+        self._tls_passed_by_phase_window: dict[str, dict[int, int]] = {}
+        self._tls_lane_prev_veh_ids: dict[str, dict[str, set[str]]] = {}
         self._collectors: dict[str, TlsMetricsCollector] = {}
         self._episode_steps = 0
         self._done = False
@@ -148,12 +155,54 @@ class SumoSession:
         self._done = False
 
         self._tls_lanes = {tls_id: _tls_incoming_lanes(self.conn, tls_id) for tls_id in self.scenario.tls_targets}
+        self._init_tls_program_context()
         self._collectors = {
             tls_id: TlsMetricsCollector(
                 window_seconds=_seconds_to_steps(self.scenario.metric_window_seconds, self.scenario.step_length)
             )
             for tls_id in self.scenario.tls_targets
         }
+
+    def _init_tls_program_context(self) -> None:
+        now = float(self.conn.simulation.getTime())
+        for tls_id in self.scenario.tls_targets:
+            try:
+                logic = get_tls_program_logics(self.conn.trafficlight, tls_id)[0]
+                phases = list(logic.phases)
+                controlled = self.conn.trafficlight.getControlledLinks(tls_id)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("failed to read tls {} program logic: {}", tls_id, exc)
+                phases = []
+                controlled = []
+
+            phase_lanes: list[list[str]] = []
+            for phase in phases:
+                state = str(getattr(phase, "state", "") or "")
+                lanes: set[str] = set()
+                for link_index, group in enumerate(controlled):
+                    if link_index >= len(state):
+                        break
+                    if state[link_index] not in {"G", "g"}:
+                        continue
+                    for link in group:
+                        if not link or not link[0]:
+                            continue
+                        lanes.add(str(link[0]))
+                phase_lanes.append(sorted(lanes))
+
+            self._tls_phase_lanes[tls_id] = phase_lanes
+            self._tls_phase_counts[tls_id] = len(phase_lanes)
+            self._tls_passed_by_phase_window[tls_id] = {i: 0 for i in range(len(phase_lanes))}
+
+            union_lanes = sorted({lane for lanes in phase_lanes for lane in lanes})
+            self._tls_lane_prev_veh_ids[tls_id] = {lane: set(self.conn.lane.getLastStepVehicleIDs(lane)) for lane in union_lanes}
+
+            try:
+                current_phase = int(self.conn.trafficlight.getPhase(tls_id))
+            except Exception:  # noqa: BLE001
+                current_phase = 0
+            self._tls_last_phase[tls_id] = current_phase
+            self._tls_phase_start_time[tls_id] = now
 
     def close(self) -> None:
         if self._conn is None:
@@ -224,6 +273,7 @@ class SumoSession:
 
         targets = set(self.scenario.tls_targets)
         any_applied = False
+        now = float(self.conn.simulation.getTime())
         for raw in actions:
             if not isinstance(raw, dict):
                 continue
@@ -242,7 +292,7 @@ class SumoSession:
                 phase_count = self._tls_phase_counts.get(tls_id)
                 if phase_count is None:
                     try:
-                        defs = self.conn.trafficlight.getCompleteRedYellowGreenDefinition(tls_id)
+                        defs = get_tls_program_logics(self.conn.trafficlight, tls_id)
                         phase_count = len(defs[0].phases) if defs else 0
                     except Exception:  # noqa: BLE001
                         phase_count = 0
@@ -257,7 +307,11 @@ class SumoSession:
                     duration_s = float(self.scenario.decision_interval)
 
                 try:
-                    self.conn.trafficlight.setPhase(tls_id, int(phase_id))
+                    current_phase = int(self.conn.trafficlight.getPhase(tls_id))
+                    if current_phase != int(phase_id):
+                        self.conn.trafficlight.setPhase(tls_id, int(phase_id))
+                        self._tls_last_phase[tls_id] = int(phase_id)
+                        self._tls_phase_start_time[tls_id] = now
                     self.conn.trafficlight.setPhaseDuration(tls_id, max(duration_s, 0.0))
                     any_applied = True
                 except Exception:  # noqa: BLE001
@@ -283,6 +337,7 @@ class SumoSession:
 
         steps = max(0, int(n_steps))
         episode_total_steps = _seconds_to_steps(self.scenario.episode_seconds, self.scenario.step_length)
+        self._reset_passed_window()
         for _ in range(steps):
             self.conn.simulationStep()
             self._episode_steps += 1
@@ -303,7 +358,13 @@ class SumoSession:
             done=bool(self._done),
         )
 
+    def _reset_passed_window(self) -> None:
+        for tls_id, phase_counts in self._tls_passed_by_phase_window.items():
+            for k in list(phase_counts.keys()):
+                phase_counts[k] = 0
+
     def _collect_metrics_step(self) -> None:
+        self._update_phase_and_passed_counts()
         for tls_id, collector in self._collectors.items():
             lanes = self._tls_lanes.get(tls_id, [])
             if not lanes:
@@ -324,5 +385,94 @@ class SumoSession:
             avg_d = sum(delays) / len(delays) if delays else 0.0
             collector.add_step(avg_saturation=avg_s, avg_queue_m=avg_q, avg_delay_s=avg_d)
 
+    def _update_phase_and_passed_counts(self) -> None:
+        now = float(self.conn.simulation.getTime())
+        for tls_id in self.scenario.tls_targets:
+            try:
+                phase_index = int(self.conn.trafficlight.getPhase(tls_id))
+            except Exception:  # noqa: BLE001
+                continue
+
+            last_phase = self._tls_last_phase.get(tls_id)
+            if last_phase is None or phase_index != last_phase:
+                self._tls_last_phase[tls_id] = phase_index
+                self._tls_phase_start_time[tls_id] = now
+
+            phase_lanes = self._tls_phase_lanes.get(tls_id) or []
+            if phase_index < 0 or phase_index >= len(phase_lanes):
+                continue
+            lanes = phase_lanes[phase_index]
+            if not lanes:
+                continue
+
+            prev_by_lane = self._tls_lane_prev_veh_ids.setdefault(tls_id, {})
+            passed_by_phase = self._tls_passed_by_phase_window.setdefault(tls_id, {})
+            passed_by_phase.setdefault(phase_index, 0)
+
+            for lane_id in lanes:
+                try:
+                    current_ids = set(self.conn.lane.getLastStepVehicleIDs(lane_id))
+                except Exception:  # noqa: BLE001
+                    continue
+                prev_ids = prev_by_lane.get(lane_id)
+                if prev_ids is None:
+                    prev_by_lane[lane_id] = current_ids
+                    continue
+                departed = prev_ids - current_ids
+                if departed:
+                    passed_by_phase[phase_index] = int(passed_by_phase.get(phase_index, 0)) + len(departed)
+                prev_by_lane[lane_id] = current_ids
+
     def get_metrics(self) -> dict[str, TlsEpisodeMetrics]:
         return {tls_id: collector.finish() for tls_id, collector in self._collectors.items()}
+
+    def get_tls_prompt_context(self, tls_id: str) -> tuple[str, str, int]:
+        tls_id = str(tls_id).strip()
+        phase_lanes = self._tls_phase_lanes.get(tls_id) or []
+        phase_count = len(phase_lanes)
+        phases = list(range(phase_count))
+        lanes_all = sorted({lane for lanes in phase_lanes for lane in lanes})
+
+        scenario_lines = [
+            f"路口ID：{tls_id}",
+            f"相位数量：{phase_count}",
+            f"相位编号：{json.dumps(phases, ensure_ascii=False)}",
+            f"车道编号：{json.dumps(lanes_all, ensure_ascii=False)}",
+            "每个相位控制哪些车道：",
+        ]
+        for i, lanes in enumerate(phase_lanes):
+            scenario_lines.append(f"- 相位{i}：{json.dumps(lanes, ensure_ascii=False)}")
+        scenario_desc = "\n".join(scenario_lines)
+
+        try:
+            current_phase = int(self.conn.trafficlight.getPhase(tls_id))
+        except Exception:  # noqa: BLE001
+            current_phase = 0
+        start_time = float(self._tls_phase_start_time.get(tls_id, float(self.conn.simulation.getTime())))
+        now = float(self.conn.simulation.getTime())
+        phase_duration = max(0.0, now - start_time)
+
+        passed_by_phase = self._tls_passed_by_phase_window.get(tls_id) or {}
+        queue_by_phase: list[int] = []
+        for lanes in phase_lanes:
+            q = 0
+            for lane_id in lanes:
+                try:
+                    q += int(self.conn.lane.getLastStepHaltingNumber(lane_id))
+                except Exception:  # noqa: BLE001
+                    continue
+            queue_by_phase.append(int(q))
+
+        state_lines = [
+            f"当前相位：{current_phase}",
+            f"当前相位持续时间：{phase_duration:.1f}秒",
+            f"统计窗口：最近{int(self.scenario.decision_interval)}秒",
+            "每个相位的排队车辆数/通过车辆数：",
+        ]
+        for i in range(phase_count):
+            q = queue_by_phase[i] if i < len(queue_by_phase) else 0
+            p = int(passed_by_phase.get(i, 0))
+            state_lines.append(f"- 相位{i}：{q}/{p}")
+        state_desc = "\n".join(state_lines)
+
+        return scenario_desc, state_desc, phase_count

@@ -38,3 +38,31 @@ def parse_json_maybe(text: str) -> Any:
     snippet = extract_first_json_object(text) or text
     return json.loads(snippet)
 
+
+def get_tls_program_logics(trafficlight: Any, tls_id: str) -> Any:
+    """
+    Return traffic light program logics without triggering TraCI deprecation warnings.
+
+    SUMO/TraCI versions differ in naming/aliasing between:
+      - getAllProgramLogics
+      - getCompleteRedYellowGreenDefinition
+
+    Some versions wrap one of them with a @deprecated decorator (warnings.warn).
+    We pick the callable that is *not* a deprecated wrapper when possible.
+    """
+
+    def _is_deprecated_wrapper(fn: Any) -> bool:
+        return hasattr(fn, "__wrapped__")
+
+    fn_all = getattr(trafficlight, "getAllProgramLogics", None)
+    fn_complete = getattr(trafficlight, "getCompleteRedYellowGreenDefinition", None)
+
+    if callable(fn_all) and not _is_deprecated_wrapper(fn_all):
+        return fn_all(tls_id)
+    if callable(fn_complete) and not _is_deprecated_wrapper(fn_complete):
+        return fn_complete(tls_id)
+    if callable(fn_all):
+        return fn_all(tls_id)
+    if callable(fn_complete):
+        return fn_complete(tls_id)
+    raise AttributeError("trafficlight domain has no getAllProgramLogics/getCompleteRedYellowGreenDefinition")

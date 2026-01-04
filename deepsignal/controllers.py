@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
 import requests
 from loguru import logger
 
-from deepsignal.utils import extract_first_json_object
+from deepsignal.utils import extract_first_json_object, get_tls_program_logics
 
 
 def _build_tls_actions_json_schema(*, allowed_tls_ids: list[str]) -> dict[str, Any]:
@@ -45,7 +46,7 @@ class MaxPressureController(Controller):
         conn = session.conn
         for tls_id in session.scenario.tls_targets:
             try:
-                logic = conn.trafficlight.getCompleteRedYellowGreenDefinition(tls_id)[0]
+                logic = get_tls_program_logics(conn.trafficlight, tls_id)[0]
                 phases = list(logic.phases)
                 controlled = conn.trafficlight.getControlledLinks(tls_id)
             except Exception as exc:  # noqa: BLE001
@@ -200,3 +201,117 @@ class LLMControllerAdapter(Controller):
             lines.append(f"- {tls_id}: phase={info.get('phase')} avg_saturation={info.get('avg_saturation'):.4f} "
                          f"avg_queue_m={info.get('avg_queue_m'):.2f} avg_delay_s={info.get('avg_delay_s'):.2f}")
         return "\n".join(lines)
+
+
+CN_PHASE_DURATION_SYSTEM_PROMPT = """你是一位交通管理专家。你可以运用你的交通常识知识来解决交通信号控制任务。
+根据给定的交通场景和交通状态，预测下一个信号相位及其持续时间。
+你必须直接回答，格式必须是：下一个信号相位：{数字}，持续时间：{秒数}秒
+其中数字是相位索引（从0开始），秒数是持续时间（通常在20-90秒之间）。"""
+
+
+_PHASE_RE = re.compile(r"(?:下一个信号相位|下一个相位|下一信号相位)\s*[:：]\s*(\d+)")
+_DURATION_RE = re.compile(r"(?:持续时间|持续)\s*[:：]\s*([0-9]+(?:\\.[0-9]+)?)\s*秒")
+
+
+def _parse_cn_phase_duration(text: str) -> tuple[int, int] | None:
+    if not text:
+        return None
+    phase_m = _PHASE_RE.search(text)
+    dur_m = _DURATION_RE.search(text)
+    if not phase_m or not dur_m:
+        return None
+    try:
+        phase_id = int(phase_m.group(1))
+        duration_s = int(round(float(dur_m.group(1))))
+    except Exception:  # noqa: BLE001
+        return None
+    return phase_id, duration_s
+
+
+class PhaseDurationPromptController(Controller):
+    def __init__(self, model: LMStudioModel, *, fallback: Controller | None = None):
+        self.model = model
+        self.fallback = fallback
+        self._plans: dict[str, tuple[int, float]] = {}
+
+    def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
+        now = float(session.conn.simulation.getTime())
+
+        fallback_actions: dict[str, dict[str, Any]] = {}
+        if self.fallback is not None:
+            try:
+                raw = self.fallback.decide(session) or {}
+                for a in raw.get("actions") or []:
+                    if isinstance(a, dict) and a.get("tls_id"):
+                        fallback_actions[str(a.get("tls_id"))] = a
+            except Exception:  # noqa: BLE001
+                fallback_actions = {}
+
+        actions: list[dict[str, Any]] = []
+        for tls_id in session.scenario.tls_targets:
+            tls_id_str = str(tls_id)
+
+            planned = self._plans.get(tls_id_str)
+            if planned is not None:
+                phase_id, end_time = planned
+                if now < float(end_time):
+                    remaining = max(1, int(round(float(end_time) - now)))
+                    actions.append(
+                        {
+                            "tls_id": tls_id_str,
+                            "action_type": "phase_select",
+                            "phase_id": int(phase_id),
+                            "duration_s": int(remaining),
+                        }
+                    )
+                    continue
+
+            scenario_desc, state_desc, phase_count = session.get_tls_prompt_context(tls_id_str)
+            user_prompt = f"交通场景：\n{scenario_desc}\n\n交通状态：\n{state_desc}\n"
+
+            url = self.model.base_url.rstrip("/") + "/chat/completions"
+            payload = {
+                "model": self.model.model_id,
+                "temperature": float(self.model.temperature),
+                "max_tokens": int(self.model.max_tokens),
+                "messages": [
+                    {"role": "system", "content": CN_PHASE_DURATION_SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+            }
+
+            try:
+                resp = requests.post(url, json=payload, timeout=float(self.model.timeout_s))
+                resp.raise_for_status()
+                data = resp.json()
+                content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("LLM request failed for tls {}: {}", tls_id_str, exc)
+                content = ""
+
+            parsed = _parse_cn_phase_duration(str(content))
+            if parsed is None:
+                fallback_action = fallback_actions.get(tls_id_str)
+                if isinstance(fallback_action, dict):
+                    actions.append(fallback_action)
+                continue
+
+            phase_id, duration_s = parsed
+            if phase_count <= 0 or phase_id < 0 or phase_id >= int(phase_count):
+                fallback_action = fallback_actions.get(tls_id_str)
+                if isinstance(fallback_action, dict):
+                    actions.append(fallback_action)
+                continue
+
+            duration_s = max(20, min(int(duration_s), 90))
+            self._plans[tls_id_str] = (int(phase_id), now + float(duration_s))
+            actions.append(
+                {
+                    "tls_id": tls_id_str,
+                    "action_type": "phase_select",
+                    "phase_id": int(phase_id),
+                    "duration_s": int(duration_s),
+                }
+            )
+
+        return {"actions": actions}

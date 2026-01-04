@@ -1,0 +1,2 @@
+2026-01-04 11:12:22.152 | INFO     | deepsignal.session:start:139 - Starting SUMO session BadHersfeld_osm_duarouter_0 with /usr/share/sumo/bin/sumo -c /srv/client/sumo-scenarios-main/BadHersfeld/osm/duarouter.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds

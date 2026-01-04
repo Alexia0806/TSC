@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-01-04 01:37:09 by Eclipse SUMO sumo Version 1.24.0
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+
+    <input>
+        <net-file value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/osm_edited.net.xml.gz"/>
+        <route-files value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/../demand/osm_activitygen_present_no_prt.rou.xml.gz"/>
+        <additional-files value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/pt_vtypes.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/gtfs_publictransport.add.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/gtfs_publictransport.rou.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/osm_polygons.add.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/defaults/basic.vType.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/osm_complete_parking_areas.add.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/osm_parking_rerouters.add.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/induction_loops.add.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/edge_lane_data.add.xml,/srv/client/sumo-scenarios-main/BadHersfeld/osm/obstacle_seilerweg.add.xml"/>
+    </input>
+
+    <output>
+        <output-prefix value="./outputs/TIME_"/>
+        <summary-output value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/summary.out.xml"/>
+        <person-summary-output value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/person.summary.out.xml"/>
+        <tripinfo-output value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/tripinfo.out.xml"/>
+        <tripinfo-output.write-unfinished value="false"/>
+        <statistic-output value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/statistics.out.xml"/>
+    </output>
+
+    <time>
+        <begin value="0.0"/>
+        <end value="86400.0"/>
+        <step-length value="1.0"/>
+    </time>
+
+    <processing>
+        <ignore-junction-blocker value="60"/>
+        <ignore-route-errors value="true"/>
+        <collision.action value="teleport"/>
+        <time-to-teleport value="300"/>
+        <max-depart-delay value="900"/>
+        <time-to-impatience value="120"/>
+        <parking.maneuver value="true"/>
+        <pedestrian.model value="nonInteracting"/>
+        <pedestrian.striping.stripe-width value="0.55"/>
+        <pedestrian.striping.dawdling value="0.2"/>
+        <pedestrian.striping.jamtime value="60"/>
+        <pedestrian.striping.jamtime.crossing value="10"/>
+        <pedestrian.striping.reserve-oncoming value="0.25"/>
+        <pedestrian.striping.reserve-oncoming.junctions value="0.34"/>
+        <ride.stop-tolerance value="25"/>
+    </processing>
+
+    <routing>
+        <routing-algorithm value="astar"/>
+        <persontrip.walkfactor value="0.75"/>
+        <persontrip.transfer.car-walk value="parkingAreas,allJunctions"/>
+        <persontrip.transfer.taxi-walk value="parkingAreas,allJunctions"/>
+        <persontrip.transfer.walk-taxi value="parkingAreas,allJunctions"/>
+        <persontrip.taxi.waiting-time value="300"/>
+        <device.rerouting.probability value="1"/>
+        <device.rerouting.period value="300"/>
+        <device.rerouting.pre-period value="300"/>
+        <device.rerouting.adaptation-interval value="10"/>
+        <device.rerouting.threads value="4"/>
+        <device.rerouting.bike-speeds value="true"/>
+        <person-device.rerouting.probability value="1"/>
+        <person-device.rerouting.period value="300"/>
+    </routing>
+
+    <report>
+        <verbose value="true"/>
+        <no-warnings value="true"/>
+        <duration-log.disable value="false"/>
+        <duration-log.statistics value="true"/>
+        <no-step-log value="false"/>
+    </report>
+
+    <taxi_device>
+        <device.taxi.dispatch-algorithm value="greedy"/>
+        <device.taxi.dispatch-algorithm.output value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/taxi.dispatch.out.xml"/>
+        <device.taxi.dispatch-period value="60"/>
+        <device.taxi.idle-algorithm value="stop"/>
+        <device.taxi.idle-algorithm.output value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/taxi.idle.out.xml"/>
+    </taxi_device>
+
+    <traci_server>
+        <remote-port value="38185"/>
+    </traci_server>
+
+    <random_number>
+        <seed value="0"/>
+    </random_number>
+
+    <gui_only>
+        <gui-settings-file value="/srv/client/sumo-scenarios-main/BadHersfeld/osm/defaults/default-gui.xml"/>
+        <quit-on-end value="true"/>
+        <start value="true"/>
+    </gui_only>
+
+</sumoConfiguration>
+-->
+
+<meandata xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/meandata_file.xsd">
+    <interval begin="0.00" end="4200.00" id="emission">
+        <edge id="-157539096#2" sampledSeconds="25194.00" CO_abs="9.73" CO2_abs="51360.15" HC_abs="0.06" PMx_abs="0.57" NOx_abs="18.87" fuel_abs="16650.41" electricity_abs="0.00"
+            CO_normed="0.04" CO2_normed="231.61" HC_normed="0.00" PMx_normed="0.00" NOx_normed="0.09" fuel_normed="75.09" electricity_normed="0.00"
+            traveltime="100000.00" CO_perVeh="38.63" CO2_perVeh="203858.67" HC_perVeh="0.25" PMx_perVeh="2.27" NOx_perVeh="74.89" fuel_perVeh="66088.78" electricity_perVeh="0.00"/>
+        <edge id="104668976#0" sampledSeconds="17.95" CO_abs="31.90" CO2_abs="56981.17" HC_abs="1.99" PMx_abs="22.38" NOx_abs="65.78" fuel_abs="18311.98" electricity_abs="0.00"
+            CO_normed="2.42" CO2_normed="4318.39" HC_normed="0.15" PMx_normed="1.70" NOx_normed="4.99" fuel_normed="1387.80" electricity_normed="0.00"
+            traveltime="8.98" CO_perVeh="15.95" CO2_perVeh="28490.58" HC_perVeh="0.99" PMx_perVeh="11.19" NOx_perVeh="32.89" fuel_perVeh="9155.99" electricity_perVeh="0.00"/>
+        <edge id="124416776#0" sampledSeconds="0.09" CO_abs="0.32" CO2_abs="1267.13" HC_abs="0.02" PMx_abs="0.13" NOx_abs="0.41" fuel_abs="407.22" electricity_abs="0.00"
+            CO_normed="1.35" CO2_normed="5430.57" HC_normed="0.09" PMx_normed="0.57" NOx_normed="1.77" fuel_normed="1745.22" electricity_normed="0.00"
+            traveltime="0.04" CO_perVeh="0.16" CO2_perVeh="633.57" HC_perVeh="0.01" PMx_perVeh="0.07" NOx_perVeh="0.21" fuel_perVeh="203.61" electricity_perVeh="0.00"/>
+        <edge id="124416776#2" sampledSeconds="5.87" CO_abs="5.44" CO2_abs="22332.50" HC_abs="0.42" PMx_abs="2.95" NOx_abs="8.95" fuel_abs="7176.90" electricity_abs="0.00"
+            CO_normed="0.25" CO2_normed="1033.59" HC_normed="0.02" PMx_normed="0.14" NOx_normed="0.41" fuel_normed="332.16" electricity_normed="0.00"
+            traveltime="2.94" CO_perVeh="2.72" CO2_perVeh="11166.25" HC_perVeh="0.21" PMx_perVeh="1.47" NOx_perVeh="4.48" fuel_perVeh="3588.45" electricity_perVeh="0.00"/>
+        <edge id="157539096#2" sampledSeconds="4199.00" CO_abs="1.61" CO2_abs="8190.55" HC_abs="0.01" PMx_abs="0.13" NOx_abs="3.23" fuel_abs="2655.34" electricity_abs="0.00"
+            CO_normed="0.01" CO2_normed="36.94" HC_normed="0.00" PMx_normed="0.00" NOx_normed="0.01" fuel_normed="11.97" electricity_normed="0.00"
+            traveltime="100000.00" CO_perVeh="38.37" CO2_perVeh="195059.55" HC_perVeh="0.25" PMx_perVeh="3.17" NOx_perVeh="76.99" fuel_perVeh="63237.50" electricity_perVeh="0.00"/>
+        <edge id="159980917" sampledSeconds="28.70" CO_abs="47.18" CO2_abs="63607.24" HC_abs="2.99" PMx_abs="37.40" NOx_abs="109.03" fuel_abs="20441.44" electricity_abs="0.00"
+            CO_normed="4.72" CO2_normed="6369.22" HC_normed="0.30" PMx_normed="3.74" NOx_normed="10.92" fuel_normed="2046.87" electricity_normed="0.00"
+            traveltime="14.35" CO_perVeh="23.59" CO2_perVeh="31803.62" HC_perVeh="1.50" PMx_perVeh="18.70" NOx_perVeh="54.52" fuel_perVeh="10220.72" electricity_perVeh="0.00"/>
+        <edge id="225006793#0" sampledSeconds="9.43" CO_abs="37.94" CO2_abs="200421.87" HC_abs="2.81" PMx_abs="15.55" NOx_abs="51.48" fuel_abs="64410.06" electricity_abs="0.00"
+            CO_normed="0.96" CO2_normed="5045.23" HC_normed="0.07" PMx_normed="0.39" NOx_normed="1.30" fuel_normed="1621.40" electricity_normed="0.00"
+            traveltime="4.71" CO_perVeh="18.97" CO2_perVeh="100210.94" HC_perVeh="1.40" PMx_perVeh="7.77" NOx_perVeh="25.74" fuel_perVeh="32205.03" electricity_perVeh="0.00"/>
+        <edge id="225006793#1" sampledSeconds="6.60" CO_abs="19.91" CO2_abs="134295.36" HC_abs="1.84" PMx_abs="8.82" NOx_abs="32.53" fuel_abs="43159.02" electricity_abs="0.00"
+            CO_normed="0.53" CO2_normed="3578.19" HC_normed="0.05" PMx_normed="0.23" NOx_normed="0.87" fuel_normed="1149.94" electricity_normed="0.00"
+            traveltime="3.30" CO_perVeh="9.96" CO2_perVeh="67147.68" HC_perVeh="0.92" PMx_perVeh="4.41" NOx_perVeh="16.27" fuel_perVeh="21579.51" electricity_perVeh="0.00"/>
+        <edge id="240561428#0" sampledSeconds="1.33" CO_abs="0.85" CO2_abs="5487.04" HC_abs="0.08" PMx_abs="0.40" NOx_abs="1.43" fuel_abs="1763.39" electricity_abs="0.00"
+            CO_normed="0.13" CO2_normed="838.36" HC_normed="0.01" PMx_normed="0.06" NOx_normed="0.22" fuel_normed="269.42" electricity_normed="0.00"
+            traveltime="0.66" CO_perVeh="0.43" CO2_perVeh="2743.52" HC_perVeh="0.04" PMx_perVeh="0.20" NOx_perVeh="0.71" fuel_perVeh="881.69" electricity_perVeh="0.00"/>
+        <edge id="240561428#1" sampledSeconds="0.86" CO_abs="2.84" CO2_abs="14193.06" HC_abs="0.20" PMx_abs="1.19" NOx_abs="3.84" fuel_abs="4561.25" electricity_abs="0.00"
+            CO_normed="0.87" CO2_normed="4344.82" HC_normed="0.06" PMx_normed="0.36" NOx_normed="1.18" fuel_normed="1396.30" electricity_normed="0.00"
+            traveltime="0.43" CO_perVeh="1.42" CO2_perVeh="7096.53" HC_perVeh="0.10" PMx_perVeh="0.59" NOx_perVeh="1.92" fuel_perVeh="2280.62" electricity_perVeh="0.00"/>
+        <edge id="325187141#1" sampledSeconds="47.33" CO_abs="118.46" CO2_abs="270278.87" HC_abs="6.96" PMx_abs="66.10" NOx_abs="194.66" fuel_abs="86858.95" electricity_abs="0.00"
+            CO_normed="2.36" CO2_normed="5375.12" HC_normed="0.14" PMx_normed="1.31" NOx_normed="3.87" fuel_normed="1727.39" electricity_normed="0.00"
+            traveltime="32.90" CO_perVeh="82.35" CO2_perVeh="187887.41" HC_perVeh="4.84" PMx_perVeh="45.95" NOx_perVeh="135.32" fuel_perVeh="60380.98" electricity_perVeh="0.00"/>
+        <edge id="661124495#1" sampledSeconds="2.54" CO_abs="4.55" CO2_abs="11749.89" HC_abs="0.29" PMx_abs="3.22" NOx_abs="9.48" fuel_abs="3776.00" electricity_abs="0.00"
+            CO_normed="2.28" CO2_normed="5889.67" HC_normed="0.14" PMx_normed="1.61" NOx_normed="4.75" fuel_normed="1892.73" electricity_normed="0.00"
+            traveltime="1.27" CO_perVeh="2.27" CO2_perVeh="5874.94" HC_perVeh="0.14" PMx_perVeh="1.61" NOx_perVeh="4.74" fuel_perVeh="1888.00" electricity_perVeh="0.00"/>
+        <edge id="679781619" sampledSeconds="0.07" CO_abs="0.26" CO2_abs="1140.74" HC_abs="0.02" PMx_abs="0.11" NOx_abs="0.34" fuel_abs="366.60" electricity_abs="0.00"
+            CO_normed="1.10" CO2_normed="4888.89" HC_normed="0.07" PMx_normed="0.47" NOx_normed="1.47" fuel_normed="1571.15" electricity_normed="0.00"
+            traveltime="0.03" CO_perVeh="0.13" CO2_perVeh="570.37" HC_perVeh="0.01" PMx_perVeh="0.05" NOx_perVeh="0.17" fuel_perVeh="183.30" electricity_perVeh="0.00"/>
+        <edge id="720137340" sampledSeconds="3.44" CO_abs="12.57" CO2_abs="32396.68" HC_abs="0.67" PMx_abs="5.15" NOx_abs="15.17" fuel_abs="10411.19" electricity_abs="0.00"
+            CO_normed="2.96" CO2_normed="7628.73" HC_normed="0.16" PMx_normed="1.21" NOx_normed="3.57" fuel_normed="2451.61" electricity_normed="0.00"
+            traveltime="1.72" CO_perVeh="6.29" CO2_perVeh="16198.34" HC_perVeh="0.33" PMx_perVeh="2.57" NOx_perVeh="7.59" fuel_perVeh="5205.59" electricity_perVeh="0.00"/>
+        <edge id="720137343#0" sampledSeconds="8.33" CO_abs="32.56" CO2_abs="209119.10" HC_abs="2.82" PMx_abs="13.75" NOx_abs="49.43" fuel_abs="67205.40" electricity_abs="0.00"
+            CO_normed="0.69" CO2_normed="4452.18" HC_normed="0.06" PMx_normed="0.29" NOx_normed="1.05" fuel_normed="1430.82" electricity_normed="0.00"
+            traveltime="4.17" CO_perVeh="16.28" CO2_perVeh="104559.55" HC_perVeh="1.41" PMx_perVeh="6.88" NOx_perVeh="24.72" fuel_perVeh="33602.70" electricity_perVeh="0.00"/>
+    </interval>
+</meandata>

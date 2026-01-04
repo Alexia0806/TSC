@@ -1,0 +1,12 @@
+2026-01-04 11:17:03.021 | INFO     | deepsignal.session:start:139 - Starting SUMO session BadHersfeld_osm_duarouter_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/BadHersfeld/osm/duarouter.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 11:21:25.079 | INFO     | deepsignal.session:start:139 - Starting SUMO session BadHersfeld_osm_osm_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/BadHersfeld/osm/osm.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 11:26:02.764 | INFO     | deepsignal.session:start:139 - Starting SUMO session bologna_acosta_run_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/bologna/acosta/run.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 11:30:44.702 | INFO     | deepsignal.session:start:139 - Starting SUMO session bologna_joined_run_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/bologna/joined/run.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 11:33:48.763 | INFO     | deepsignal.session:start:139 - Starting SUMO session Doerpfeldstr_all_modes_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/Doerpfeldstr/all_modes.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 11:37:58.515 | INFO     | deepsignal.session:start:139 - Starting SUMO session germany-motorways_run_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/germany-motorways/run.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds

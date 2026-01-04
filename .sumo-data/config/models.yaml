@@ -5,26 +5,42 @@ lmstudio:
 
 # Put the models you want to benchmark here. This repo will run them sequentially in one benchmark run.
 models:
-  - name: "deepsignal"
+  - name: "qwen/qwen3-30b-a3b-2507"
     provider: "lmstudio"
-    model_id: "deepsignal"
+    model_id: "qwen/qwen3-30b-a3b-2507"
     params:
       temperature: 0.0
-      max_tokens: 512
+      max_tokens: 256
       timeout_s: 180.0
+      prompt_style: "cn_phase_duration_v1"
 
   - name: "lightgpt-8b-llama3"
     provider: "lmstudio"
     model_id: "lightgpt-8b-llama3"
     params:
       temperature: 0.0
-      max_tokens: 512
+      max_tokens: 256
       timeout_s: 180.0
+      prompt_style: "cn_phase_duration_v1"
+
+  - name: "qwen/qwen3-4b-2507"
+    provider: "lmstudio"
+    model_id: "qwen/qwen3-4b-2507"
+    params:
+      temperature: 0.0
+      max_tokens: 256
+      timeout_s: 180.0
+      prompt_style: "cn_phase_duration_v1"
 
   - name: "openai/gpt-oss-20b"
     provider: "lmstudio"
     model_id: "openai/gpt-oss-20b"
     params:
       temperature: 0.0
-      max_tokens: 512
+      max_tokens: 256
       timeout_s: 180.0
+      prompt_style: "cn_phase_duration_v1"
+
+  - name: "Max Pressure"
+    provider: "baseline"
+    algo: "max_pressure"

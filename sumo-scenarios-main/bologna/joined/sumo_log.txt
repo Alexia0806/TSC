@@ -1,0 +1,24 @@
+***Starting server on port 42359 ***
+Loading net-file from '/srv/client/sumo-scenarios-main/bologna/joined/joined_buslanes.net.xml' ... done (23ms).
+Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/joined/joined_bus_stops.add.xml' ... done (1ms).
+Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/joined/joined_detectors.add.xml' ... done (1ms).
+Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/joined/joined_vtypes.add.xml' ... done (1ms).
+Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/joined/joined_tls.add.xml' ... done (1ms).
+Loading route-files incrementally from '/srv/client/sumo-scenarios-main/bologna/joined/joined.rou.xml'
+Loading route-files incrementally from '/srv/client/sumo-scenarios-main/bologna/joined/joined_busses.rou.xml'
+Loading done.
+Simulation started with time: 0.00.
+Simulation ended at time: 4200.00.
+Reason: TraCI requested termination.
+Performance:
+ Duration: 182.90s
+ TraCI-Duration: 131.94s
+ Real time factor: 22.9629
+ UPS: 41357.821589
+Vehicles:
+ Inserted: 7034 (Loaded: 11176)
+ Running: 2309
+ Waiting: 4142
+ Teleports: 481 (Collisions: 1, Jam: 128, Yield: 336, Wrong Lane: 16)
+ Emergency Stops: 1
+ Emergency Braking: 2

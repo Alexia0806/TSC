@@ -17,7 +17,7 @@ from deepsignal.config import (
     load_scenarios_config,
     save_scenarios_config,
 )
-from deepsignal.controllers import LLMControllerAdapter, LMStudioModel, MaxPressureController
+from deepsignal.controllers import LLMControllerAdapter, LMStudioModel, MaxPressureController, PhaseDurationPromptController
 from deepsignal.metrics import (
     AVG_VEHICLE_LENGTH_M,
     CI_DELAY_NORM,
@@ -219,17 +219,17 @@ def _make_controller(model_cfg: ModelsConfig, model, *, fallback):  # noqa: ANN0
         raise ValueError(f"unknown baseline algo: {model.algo}")
     if model.provider == "lmstudio":
         params = model.params or {}
-        adapter = LLMControllerAdapter(
-            LMStudioModel(
-                base_url=model_cfg.lmstudio.base_url,
-                model_id=model.model_id,
-                temperature=float(params.get("temperature", 0.0)),
-                max_tokens=int(params.get("max_tokens", 256)),
-                timeout_s=float(params.get("timeout_s", 180.0)),
-            ),
-            fallback=fallback,
+        prompt_style = str(params.get("prompt_style") or "").strip().lower()
+        lm_model = LMStudioModel(
+            base_url=model_cfg.lmstudio.base_url,
+            model_id=model.model_id,
+            temperature=float(params.get("temperature", 0.0)),
+            max_tokens=int(params.get("max_tokens", 256)),
+            timeout_s=float(params.get("timeout_s", 180.0)),
         )
-        return adapter
+        if prompt_style in {"cn_phase_duration_v1", "phase_duration_cn"}:
+            return PhaseDurationPromptController(lm_model, fallback=fallback)
+        return LLMControllerAdapter(lm_model, fallback=fallback)
     return fallback
 
 

@@ -1,22 +1,24 @@
-***Starting server on port 44649 ***
-Loading net-file from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_buslanes.net.xml' ... done (14ms).
+***Starting server on port 33493 ***
+Loading net-file from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_buslanes.net.xml' ... done (24ms).
 Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_vtypes.add.xml' ... done (1ms).
-Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_detectors.add.xml' ... done (1ms).
-Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_bus_stops.add.xml' ... done (0ms).
+Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_detectors.add.xml' ... done (2ms).
+Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_bus_stops.add.xml' ... done (1ms).
 Loading additional-files from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_tls.add.xml' ... done (1ms).
 Loading route-files incrementally from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta.rou.xml'
 Loading route-files incrementally from '/srv/client/sumo-scenarios-main/bologna/acosta/acosta_busses.rou.xml'
 Loading done.
-Simulation version 1.24.0 started with time: 0.00.
+Simulation started with time: 0.00.
 Simulation ended at time: 4200.00.
 Reason: TraCI requested termination.
 Performance:
- Duration: 662.56s
- TraCI-Duration: 644.88s
- Real time factor: 6.33908
- UPS: 6598.135708
+ Duration: 280.81s
+ TraCI-Duration: 182.79s
+ Real time factor: 14.9568
+ UPS: 12670.388057
 Vehicles:
- Inserted: 5863 (Loaded: 8779)
- Running: 1158
- Waiting: 2916
- Teleports: 337 (Jam: 47, Yield: 281, Wrong Lane: 9)
+ Inserted: 5624 (Loaded: 8779)
+ Running: 834
+ Waiting: 3155
+ Teleports: 240 (Jam: 39, Yield: 190, Wrong Lane: 11)
+ Emergency Stops: 3
+ Emergency Braking: 6
