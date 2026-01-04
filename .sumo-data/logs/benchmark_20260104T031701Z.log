@@ -20,3 +20,7 @@
  Retrying in 1 seconds
 2026-01-04 13:12:34.339 | INFO     | deepsignal.session:start:139 - Starting SUMO session BadHersfeld_osm_osm_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/BadHersfeld/osm/osm.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
  Retrying in 1 seconds
+2026-01-04 14:06:48.744 | INFO     | deepsignal.session:start:139 - Starting SUMO session bologna_acosta_run_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/bologna/acosta/run.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds
+2026-01-04 15:08:27.131 | INFO     | deepsignal.session:start:139 - Starting SUMO session bologna_joined_run_0 with /usr/share/sumo/bin/sumo-gui -c /srv/client/sumo-scenarios-main/bologna/joined/run.sumocfg --seed 0 --step-length 1.0 --no-warnings true --start --quit-on-end
+ Retrying in 1 seconds

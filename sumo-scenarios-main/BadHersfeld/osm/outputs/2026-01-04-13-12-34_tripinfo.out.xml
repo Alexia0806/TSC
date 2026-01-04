@@ -95,3 +95,4 @@
 <tripinfos xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/tripinfo_file.xsd">
     <tripinfo id="10454276.0" depart="1790.00" departLane="325187141#1_1" departPos="12.10" departSpeed="0.00" departDelay="0.00" arrival="1875.00" arrivalLane="720137340_1" arrivalPos="3.64" arrivalSpeed="2.26" duration="85.00" routeLength="404.34" waitingTime="1.00" waitingCount="1" stopTime="20.00" timeLoss="32.03" rerouteNo="0" devices="tripinfo_10454276.0" vType="bus" speedFactor="1.05" vaporized=""/>
     <tripinfo id="10010282.0" depart="1796.00" departLane="325187141#1_1" departPos="12.10" departSpeed="0.00" departDelay="6.00" arrival="1908.00" arrivalLane="720137340_1" arrivalPos="3.64" arrivalSpeed="3.02" duration="112.00" routeLength="404.34" waitingTime="18.00" waitingCount="4" stopTime="20.00" timeLoss="53.59" rerouteNo="0" devices="tripinfo_10010282.0" vType="bus" speedFactor="0.90" vaporized=""/>
+</tripinfos>
