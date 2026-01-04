@@ -41,6 +41,9 @@ BENCHMARK_RUNS_ROOT="${BENCHMARK_RUNS_ROOT:-/srv/sumo-data/runs}"
 BENCHMARK_PY="${BENCHMARK_PY:-/srv/client/.venv/bin/python}"
 BENCHMARK_LOG_DIR="${BENCHMARK_LOG_DIR:-${HOST_DATA_DIR}/logs}"
 BENCHMARK_LOG_FILE="${BENCHMARK_LOG_FILE:-}"
+BENCHMARK_LOG_TO_FILE="${BENCHMARK_LOG_TO_FILE:-0}"
+DOC_LOG_DIR="${DOC_LOG_DIR:-${ROOT_DIR}/docs/log}"
+CONTAINER_DOC_LOG_DIR="${CONTAINER_DOC_LOG_DIR:-/srv/docs-log}"
 
 if [[ -z "${BENCHMARK_GUI}" ]]; then
   # Default to headless to avoid common XQuartz/GLX errors on macOS.
@@ -182,6 +185,13 @@ if [[ "${RUN}" == "1" ]]; then
   if [[ "${RUN_ARGS}" != *":/srv/sumo-data"* ]]; then
     RUN_ARGS+=" -v ${HOST_DATA_DIR}:/srv/sumo-data"
   fi
+  mkdir -p "${DOC_LOG_DIR}"
+  if [[ "${RUN_ARGS}" != *":${CONTAINER_DOC_LOG_DIR}"* ]]; then
+    RUN_ARGS+=" -v ${DOC_LOG_DIR}:${CONTAINER_DOC_LOG_DIR}"
+  fi
+  if [[ "${RUN_ARGS}" != *"DEEPSIGNAL_METRICS_LOG_DIR="* ]]; then
+    RUN_ARGS+=" -e DEEPSIGNAL_METRICS_LOG_DIR=${CONTAINER_DOC_LOG_DIR}"
+  fi
   if [[ -d "${HOST_SCENARIOS_DIR}" && "${RUN_ARGS}" != *":/srv/client/sumo-scenarios-main"* ]]; then
     scenario_mount="${HOST_SCENARIOS_DIR}:/srv/client/sumo-scenarios-main"
     if [[ "${SCENARIOS_READONLY}" == "1" ]]; then
@@ -224,12 +234,16 @@ if [[ "${RUN}" == "1" ]]; then
       if [[ -z "${BENCHMARK_RUN_ID}" ]]; then
         BENCHMARK_RUN_ID="benchmark_$(date -u +%Y%m%dT%H%M%SZ)"
       fi
-      if [[ -z "${BENCHMARK_LOG_FILE}" ]]; then
-        BENCHMARK_LOG_FILE="${BENCHMARK_LOG_DIR}/${BENCHMARK_RUN_ID}.log"
-      fi
-      mkdir -p "${BENCHMARK_LOG_DIR}"
       echo "[publish] auto benchmark: run_id=${BENCHMARK_RUN_ID} seeds=${BENCHMARK_SEEDS} gui=${BENCHMARK_GUI}"
-      echo "[publish] auto benchmark log: ${BENCHMARK_LOG_FILE}"
+      if [[ "${BENCHMARK_LOG_TO_FILE}" == "1" ]]; then
+        if [[ -z "${BENCHMARK_LOG_FILE}" ]]; then
+          BENCHMARK_LOG_FILE="${BENCHMARK_LOG_DIR}/${BENCHMARK_RUN_ID}.log"
+        fi
+        mkdir -p "${BENCHMARK_LOG_DIR}"
+        echo "[publish] auto benchmark log: ${BENCHMARK_LOG_FILE}"
+      else
+        echo "[publish] auto benchmark log: (disabled; set BENCHMARK_LOG_TO_FILE=1 to enable)"
+      fi
 
       # Wait for container to be ready and config files to exist.
       for _ in {1..60}; do
@@ -260,7 +274,11 @@ PY
         )"
         if [[ "${needs_select}" == "1" ]]; then
           echo "[publish] tls_targets missing; running select_targets"
-          docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" -m deepsignal.cli select_targets --scenarios "${BENCHMARK_SCENARIOS_PATH}" 2>&1 | tee -a "${BENCHMARK_LOG_FILE}"
+          if [[ "${BENCHMARK_LOG_TO_FILE}" == "1" ]]; then
+            docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" -m deepsignal.cli select_targets --scenarios "${BENCHMARK_SCENARIOS_PATH}" 2>&1 | tee -a "${BENCHMARK_LOG_FILE}"
+          else
+            docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" -m deepsignal.cli select_targets --scenarios "${BENCHMARK_SCENARIOS_PATH}" 2>&1
+          fi
         fi
       fi
 
@@ -278,7 +296,11 @@ PY
         bench_args+=(--save-by-seed)
       fi
 
-      docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" -m deepsignal.cli run_benchmark "${bench_args[@]}" 2>&1 | tee -a "${BENCHMARK_LOG_FILE}"
+      if [[ "${BENCHMARK_LOG_TO_FILE}" == "1" ]]; then
+        docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" -m deepsignal.cli run_benchmark "${bench_args[@]}" 2>&1 | tee -a "${BENCHMARK_LOG_FILE}"
+      else
+        docker exec -i "${CONTAINER_NAME}" "${BENCHMARK_PY}" -m deepsignal.cli run_benchmark "${bench_args[@]}" 2>&1
+      fi
       echo "[publish] benchmark metrics (host): ${HOST_DATA_DIR}/runs/${BENCHMARK_RUN_ID}/metrics"
     fi
   fi

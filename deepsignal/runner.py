@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -30,6 +31,7 @@ from deepsignal.metrics import (
     compute_ci,
 )
 from deepsignal.net_utils import collect_tls_locations, export_tls_locations, resolve_net_path
+from deepsignal.result_logger import EpisodeMetricsLogger
 from deepsignal.session import SumoSession
 from deepsignal.step_logger import StepMetricsLogger
 from deepsignal.utils import ensure_dir, make_run_id, utc_now_iso
@@ -204,6 +206,17 @@ def run_benchmark(
         run_id = make_run_id("benchmark")
     out_dir = ensure_dir(Path(runs_root) / run_id / "metrics")
 
+    metrics_log_dir = str(os.getenv("DEEPSIGNAL_METRICS_LOG_DIR", "") or "").strip()
+    metrics_logger: EpisodeMetricsLogger | None = None
+    if metrics_log_dir:
+        try:
+            metrics_logger = EpisodeMetricsLogger(ensure_dir(Path(metrics_log_dir)) / f"{run_id}.csv")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("failed to init metrics logger in {}: {}", metrics_log_dir, exc)
+            metrics_logger = None
+
+    enable_step_log = str(os.getenv("DEEPSIGNAL_STEP_LOG", "0") or "").strip().lower() in {"1", "true", "yes", "y"}
+
     manifest = _build_manifest(run_id, scenario_cfg, model_cfg, seed_list)
     (out_dir / "run_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -252,65 +265,85 @@ def run_benchmark(
     total_episodes = len(model_cfg.models) * len(scenario_cfg.scenarios) * len(seed_list)
     completed_episodes = 0
 
-    for model in model_cfg.models:
-        model_label = _model_label(model)
-        model_dir = _safe_component(model_label)
-        model_results: dict[str, dict[str, Any]] = {}
-        for scenario in scenario_cfg.scenarios:
-            if not scenario.tls_targets:
-                raise ValueError(
-                    f"scenario[{scenario.id}] tls_targets must be set before running benchmark; run select_targets first"
-                )
-
-            by_seed: dict[str, dict[str, Any]] = {}
-            for seed in seed_list:
-                log_dir = Path(runs_root) / run_id / "logs" / model_dir / scenario.id / str(seed)
-                log_path = log_dir / "step_metrics.csv"
-                step_logger = StepMetricsLogger(
-                    log_path,
-                    model_name=model_label,
-                    scenario_id=scenario.id,
-                    seed=seed,
-                )
-                session = SumoSession(
-                    scenario=scenario_by_id[scenario.id],
-                    scenarios_root=scenarios_root,
-                    seed=seed,
-                    gui=gui,
-                    step_logger=step_logger,
-                )
-                try:
-                    session.start()
-                    controller = _make_controller(model_cfg, model, fallback=MaxPressureController())
-                    print(
-                        f"[progress] {completed_episodes}/{total_episodes} episodes | "
-                        f"model={model_label} scenario={scenario.id} seed={seed}"
+    try:
+        for model in model_cfg.models:
+            model_label = _model_label(model)
+            model_dir = _safe_component(model_label)
+            model_results: dict[str, dict[str, Any]] = {}
+            for scenario in scenario_cfg.scenarios:
+                if not scenario.tls_targets:
+                    raise ValueError(
+                        f"scenario[{scenario.id}] tls_targets must be set before running benchmark; run select_targets first"
                     )
-                    done_count = completed_episodes
 
-                    def _progress() -> None:
-                        print(
-                            f"[progress] {done_count}/{total_episodes} episodes | "
-                            f"model={model_label} scenario={scenario.id} seed={seed} "
-                            f"episode={session.episode_elapsed_s:.0f}/{session.scenario.episode_seconds:.0f}s"
+                by_seed: dict[str, dict[str, Any]] = {}
+                for seed in seed_list:
+                    step_logger = None
+                    if enable_step_log:
+                        log_dir = Path(runs_root) / run_id / "logs" / model_dir / scenario.id / str(seed)
+                        log_path = log_dir / "step_metrics.csv"
+                        step_logger = StepMetricsLogger(
+                            log_path,
+                            model_name=model_label,
+                            scenario_id=scenario.id,
+                            seed=seed,
                         )
-
-                    _run_episode(
-                        session,
-                        controller,
-                        progress_cb=_progress,
+                    session = SumoSession(
+                        scenario=scenario_by_id[scenario.id],
+                        scenarios_root=scenarios_root,
+                        seed=seed,
+                        gui=gui,
+                        step_logger=step_logger,
                     )
-                    tls_metrics = session.get_metrics()
-                    by_seed[str(seed)] = {tls_id: metrics.as_dict() for tls_id, metrics in tls_metrics.items()}
-                finally:
-                    session.close()
-                completed_episodes += 1
+                    try:
+                        session.start()
+                        controller = _make_controller(model_cfg, model, fallback=MaxPressureController())
+                        print(
+                            f"[progress] {completed_episodes}/{total_episodes} episodes | "
+                            f"model={model_label} scenario={scenario.id} seed={seed}"
+                        )
+                        done_count = completed_episodes
 
-            aggregated = _aggregate_tls_metrics(by_seed)
-            if save_by_seed:
-                aggregated["by_seed"] = by_seed
-            model_results[scenario.id] = aggregated
-        results[model_label] = model_results
+                        def _progress() -> None:
+                            print(
+                                f"[progress] {done_count}/{total_episodes} episodes | "
+                                f"model={model_label} scenario={scenario.id} seed={seed} "
+                                f"episode={session.episode_elapsed_s:.0f}/{session.scenario.episode_seconds:.0f}s"
+                            )
+
+                        _run_episode(
+                            session,
+                            controller,
+                            progress_cb=_progress,
+                        )
+                        tls_metrics = session.get_metrics()
+                        by_seed[str(seed)] = {tls_id: metrics.as_dict() for tls_id, metrics in tls_metrics.items()}
+                        if metrics_logger is not None:
+                            try:
+                                metrics_logger.log_episode(
+                                    run_id=run_id,
+                                    model_name=model_label,
+                                    scenario_id=scenario.id,
+                                    seed=seed,
+                                    tls_metrics=tls_metrics,
+                                )
+                            except Exception as exc:  # noqa: BLE001
+                                logger.warning("failed to write episode metrics log: {}", exc)
+                    finally:
+                        session.close()
+                    completed_episodes += 1
+
+                aggregated = _aggregate_tls_metrics(by_seed)
+                if save_by_seed:
+                    aggregated["by_seed"] = by_seed
+                model_results[scenario.id] = aggregated
+            results[model_label] = model_results
+    finally:
+        if metrics_logger is not None:
+            try:
+                metrics_logger.close()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("failed to close metrics logger: {}", exc)
 
     (out_dir / "scenario_tls_metrics.json").write_text(
         json.dumps(results, indent=2, ensure_ascii=False),

@@ -11,8 +11,9 @@ start_vnc_backend() {
   local resolution="${VNC_RESOLUTION:-1600x900}"
   local depth="${VNC_DEPTH:-24}"
   local vnc_port="${VNC_PORT:-5900}"
+  local vnc_log_dir="${VNC_LOG_DIR:-/tmp/sumo-vnc}"
 
-  mkdir -p "${SUMO_LOG_DIR}"
+  mkdir -p "${vnc_log_dir}"
 
   export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
   export LIBGL_DRI3_DISABLE="${LIBGL_DRI3_DISABLE:-1}"
@@ -31,7 +32,7 @@ start_vnc_backend() {
 
   echo "[SUMO MCP] Starting virtual X display ${display} (${resolution}x${depth})"
   Xvfb "${display}" -screen 0 "${resolution}x${depth}" -ac -nolisten tcp +extension GLX +render -noreset \
-    >"${SUMO_LOG_DIR}/xvfb.log" 2>&1 &
+    >"${vnc_log_dir}/xvfb.log" 2>&1 &
 
   for _ in {1..50}; do
     if xdpyinfo -display "${display}" >/dev/null 2>&1; then
@@ -40,12 +41,12 @@ start_vnc_backend() {
     sleep 0.1
   done
   if ! xdpyinfo -display "${display}" >/dev/null 2>&1; then
-    echo "[SUMO MCP] Xvfb failed to start; see ${SUMO_LOG_DIR}/xvfb.log" >&2
+    echo "[SUMO MCP] Xvfb failed to start; see ${vnc_log_dir}/xvfb.log" >&2
     return 1
   fi
 
   if command -v fluxbox >/dev/null 2>&1; then
-    fluxbox -display "${display}" >"${SUMO_LOG_DIR}/fluxbox.log" 2>&1 &
+    fluxbox -display "${display}" >"${vnc_log_dir}/fluxbox.log" 2>&1 &
   fi
 
   local auth_args=()
@@ -68,7 +69,7 @@ start_vnc_backend() {
     -noxdamage \
     -xkb \
     -repeat \
-    -o "${SUMO_LOG_DIR}/x11vnc.log" \
+    -o "${vnc_log_dir}/x11vnc.log" \
     "${auth_args[@]}" \
     >/dev/null 2>&1 &
 }
@@ -77,7 +78,7 @@ start_vnc_backend() {
 # - vnc: start Xvfb + x11vnc inside container and set DISPLAY accordingly (recommended on macOS to avoid XQuartz GLX issues).
 # - (default): use DISPLAY from env or try host.docker.internal:0.
 if [[ "${SUMO_GUI_BACKEND:-}" == "vnc" ]]; then
-  start_vnc_backend || true
+  start_vnc_backend
 else
   # Attempt to provide a sensible default DISPLAY on macOS/Windows Docker Desktop.
   if [[ -z "${DISPLAY:-}" ]]; then

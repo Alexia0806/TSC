@@ -23,3 +23,15 @@ dist/
 # Local runtime data
 .sumo-data/logs/
 .sumo-data/runs/
+
+# Scenario generated outputs/logs (keep scenario sources clean)
+sumo-scenarios-main/**/outputs/*
+!sumo-scenarios-main/**/outputs/.gitkeep
+sumo-scenarios-main/**/sumo_log.txt
+sumo-scenarios-main/**/tripinfos*.xml
+sumo-scenarios-main/**/e1_output.xml
+
+# Docs logs (generated)
+docs/log/*
+!docs/log/.gitkeep
+!docs/log/README.md
