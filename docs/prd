@@ -1,12 +1,285 @@
-# PRD
+# PRD：固定 10 个路口的模型评测（cologne8 + ingolstadt21）
 
-## 背景
+版本：v0.2（用于发给 Codex 的“改代码说明书”）  
+最后更新：2026-01-04  
+仓库路径范围：`sumo_test/`
 
-## 目标
+---
 
-## 需求
+## 1. 背景
 
-## 验收标准
+我需要用 SUMO 对多个模型（LLM + baseline）做**统一、可复现**的信号灯控制评测，并且本次评测只关注两个 SUMO 场景里的**固定 10 个路口（信号灯）**：
 
-## 里程碑
+- `cologne8`：3 个信号灯
+- `ingolstadt21`：7 个信号灯
 
+评测希望更短（每次 600s）并且要能输出**逐步日志**，方便定位模型控制行为对指标的影响。
+
+---
+
+## 2. 当前代码现状（给 Codex 对照用）
+
+当前评测框架已具备：
+- MCP Server：`sumo_test/sumo_server.py`（启动 HTTP MCP 工具）
+- CLI：`sumo_test/deepsignal/cli.py`（`select_targets / run_benchmark / serve_mcp`）
+- SUMO 会话与采样：`sumo_test/deepsignal/session.py`
+- 指标与聚合：`sumo_test/deepsignal/metrics.py`
+- 批量评测与导出：`sumo_test/deepsignal/runner.py`
+
+但存在与本次需求冲突的限制：
+- 目前 `tls_targets` **强制长度=3**（见 `sumo_test/deepsignal/config.py`、`sumo_test/deepsignal/runner.py` 的校验）。
+- 目前输出的是**episode 结束后的汇总指标**，没有“每一步”的指标日志。
+
+本 PRD 的目标是把需求写清楚，方便后续让 Codex 修改上述代码。
+
+---
+
+## 3. 本次新增需求（概述）
+
+1. 使用两个 SUMO 场景：`cologne8`、`ingolstadt21`（见第 4 节）。
+2. 固定评测 10 个信号灯（3+7），并能定位它们在 `*.net.xml` 中对应的“具体路口”（junction 信息）。
+3. 每次评测仿真时长改为 **600s**（是否包含 warmup 见第 5.3）。
+4. 记录**逐步日志**：每一步都记录 5 个指标（`average_saturation / average_queue_length / max_saturation / max_queue_length / mean_congestion_index`）。
+5. 终端实时显示评测进度（总体进度 + 当前 episode 内进度）。
+
+---
+
+## 4. 输入数据
+
+### 4.1 场景目录与 sumocfg
+
+scenarios_root（场景根目录）：
+- `sumo_test/sumo-scenarios-main/`
+
+本次只使用以下两个场景：
+- `cologne8/cologne8.sumocfg`
+- `ingolstadt21/ingolstadt21.sumocfg`
+
+### 4.2 目标信号灯（10 个）
+
+#### 场景：cologne8（3 个）
+- `26110729` — flow≈1069，incLanes=6，坐标(13686, 17151)
+- `247379907` — flow≈691，incLanes=6，坐标(14620, 17059)
+- `cluster_1098574052_1098574061_247379905` — flow≈474，incLanes=4，坐标(14306, 17936)
+
+#### 场景：ingolstadt21（7 个）
+- `243641585` — flow≈1524，incLanes=9，坐标(212839, 452443)
+- `243749571` — flow≈1383，incLanes=12，坐标(212210, 452950)
+- `cluster_1863241547_1863241548_1976170214` — flow≈1001，incLanes=18，坐标(211892, 452220)
+- `cluster_1840209209_268417350` — flow≈1039，incLanes=8，坐标(212853, 452415)
+- `cluster_274083968_cluster_1200364014_1200364088` — flow≈1182，incLanes=10，坐标(212990, 451459)
+- `30624898` — flow≈1179，incLanes=11，坐标(213385, 452460)
+- `30503246` — flow≈1139，incLanes=11，坐标(213384, 452432)
+
+---
+
+### 4.3 推荐的最小可运行配置（便于复现/发给 Codex）
+
+建议把配置放到：
+- `sumo_test/.sumo-data/config/scenarios.yaml`
+- `sumo_test/.sumo-data/config/models.yaml`
+
+并从 `sumo_test/` 目录执行 CLI（这样 `import deepsignal...` 能正常工作）。
+
+最小 `scenarios.yaml`（本次只跑 2 个场景 + 固定 tls_targets + 600s episode）：
+
+```yaml
+scenarios_root: "sumo-scenarios-main"
+scenarios:
+  - id: "cologne8"
+    sumocfg: "cologne8/cologne8.sumocfg"
+    tls_targets:
+      - "26110729"
+      - "247379907"
+      - "cluster_1098574052_1098574061_247379905"
+    warmup_seconds: 0
+    episode_seconds: 600
+    decision_interval: 10
+    metric_window_seconds: 60
+    step_length: 1.0
+
+  - id: "ingolstadt21"
+    sumocfg: "ingolstadt21/ingolstadt21.sumocfg"
+    tls_targets:
+      - "243641585"
+      - "243749571"
+      - "cluster_1863241547_1863241548_1976170214"
+      - "cluster_1840209209_268417350"
+      - "cluster_274083968_cluster_1200364014_1200364088"
+      - "30624898"
+      - "30503246"
+    warmup_seconds: 0
+    episode_seconds: 600
+    decision_interval: 10
+    metric_window_seconds: 60
+    step_length: 1.0
+```
+
+最小 `models.yaml`（至少 1 个 baseline；如需 LLM 再加 lmstudio 模型）：
+
+```yaml
+lmstudio:
+  base_url: "http://host.docker.internal:12345/v1"
+
+models:
+  - name: "Max Pressure"
+    provider: "baseline"
+    algo: "max_pressure"
+```
+
+运行命令示例（在 `sumo_test/` 目录下）：
+
+```bash
+export DEEPSIGNAL_SCENARIOS_CONFIG=.sumo-data/config/scenarios.yaml
+export DEEPSIGNAL_MODELS_CONFIG=.sumo-data/config/models.yaml
+export DEEPSIGNAL_RUNS_ROOT=.sumo-data/runs
+
+python -m deepsignal.cli run_benchmark \
+  --scenarios "$DEEPSIGNAL_SCENARIOS_CONFIG" \
+  --models "$DEEPSIGNAL_MODELS_CONFIG" \
+  --seeds 0 \
+  --runs-root "$DEEPSIGNAL_RUNS_ROOT"
+```
+
+### 4.4 本次评测模型清单（轮流控制）
+
+评测时需要按以下模型**轮流控制**（即在 `run_benchmark` 中逐个模型顺序运行）：
+
+- `max_pressure`（baseline）
+- `DeepSignal-4B`
+- `lightgpt-8b-llama3`
+- `qwen/qwen3-30b-a3b-250`
+- `qwen/qwen3-4b-2507`
+- `penai/gpt-oss-20b`
+
+备注：
+- 除 `max_pressure` 外，其余模型都按 `provider: lmstudio` 配置。
+- `model_id` 必须与 LM Studio 的实际模型名一致（如有差异，以 LM Studio 列表为准）。
+
+## 5. 功能需求（Functional Requirements）
+
+### 5.1 FR-1：找出信号灯对应的“具体路口”（交叉口定位）
+
+目标：给定 `net.xml` 和 `tls_id`，输出该信号灯对应的 junction 信息，至少包含：
+- `tls_id`
+- `junction_id`（若为 cluster 可能对应多个 junction，需输出列表）
+- junction 坐标（`x,y`，如果有 `lat,lon` 也一起输出）
+- junction 类型（如 `traffic_light`）
+- incoming lanes 列表与数量（便于与 `incLanes` 对照）
+
+输出要求：
+- 在终端打印一份表格/摘要（方便快速确认）
+- 同时落盘为结构化文件（建议 JSON），例如：
+  - `runs/<run_id>/metadata/tls_locations.json`
+
+验收要点：
+- 10 个 `tls_id` 都能在对应的 `*.net.xml` 中定位到 junction 信息（若存在缺失，要给出明确错误并指明缺失原因）。
+
+### 5.2 FR-2：支持每个场景配置任意数量的 `tls_targets`
+
+目标：本次评测需要：
+- `cologne8`：`tls_targets` 长度为 3
+- `ingolstadt21`：`tls_targets` 长度为 7
+
+因此要求：
+- 放宽现有 “长度必须为 3” 的限制：`tls_targets` 只要 **非空**即可（长度 ≥ 1）。
+- 所有控制、状态、指标统计都以 `tls_targets` 为准（列表里有多少个就控制/统计多少个）。
+
+### 5.3 FR-3：每次评测仿真时长改为 600s
+
+目标：把单次 episode 的仿真时长改短，便于快速迭代。
+
+明确口径（避免歧义）：
+- **episode_seconds = 600**
+- warmup：
+  - 默认 warmup_seconds =60（总仿真时间就是 660s）
+  - 并在日志里区分 warmup/episode 阶段
+
+### 5.4 FR-4：逐步日志（每一步记录 5 个指标）
+
+“一步”的定义（固定一种，避免实现歧义）：
+- 以 `SUMO simulationStep()` 为单位：每个仿真步记录一次（当 `step_length=1.0` 时即每秒一条）。
+
+每个仿真步、每个 `tls_id` 至少记录以下 5 个字段（字段名保持一致，便于后处理）：
+- `average_saturation`
+- `average_queue_length`
+- `max_saturation`
+- `max_queue_length`
+- `mean_congestion_index`
+
+字段含义（避免“同名不同义”）：
+- 上述 5 个字段在逐步日志中表示“**截至当前仿真步的累计值（running）**”，即：
+  - `average_*`：从 episode 开始到当前步的平均
+  - `max_*`：从 episode 开始到当前步的最大
+  - `mean_congestion_index`：从 episode 开始到当前步，按 `metric_window_seconds` 划分的窗口 CI 的均值（可包含当前未满窗口的部分窗口）
+
+日志落盘格式要求：
+- 建议使用 **CSV 或 JSONL**（方便按行流式写入，文件可很大）
+- 建议路径（可按 episode 分文件，避免单文件过大）：
+  - `runs/<run_id>/logs/<model>/<scenario_id>/<seed>/step_metrics.csv`
+- 每行至少包含：`model, scenario_id, seed, tls_id, step_index, sim_time` + 上述 5 个指标字段
+
+### 5.5 FR-5：终端显示完成进度
+
+要求：
+- 运行 `run_benchmark` 时，终端至少显示：
+  - 总体进度：已完成 episode 数 / 总 episode 数（models×scenarios×seeds）
+  - 当前 episode 进度：已完成仿真秒数 / 600s（或百分比）
+  - 当前正在跑的：`model / scenario_id / seed`
+
+### 5.6 FR-6：保持原有汇总输出，并新增日志/定位输出
+
+保持（现有行为）：
+- `run_manifest.json`
+- `scenario_tls_metrics.json`
+- `model_comparison.md`、`model_comparison.csv`（如当前实现仍输出）
+
+新增（本需求新增）：
+- `tls_locations.json`（第 5.1）
+- 逐步日志文件（第 5.4）
+
+---
+
+## 6. 指标口径（与现有实现保持一致，必要时可在此修改并同步代码）
+
+指标定义见 `sumo_test/docs/deepsignal_sumo_mcp_spec.md` 与 `sumo_test/deepsignal/metrics.py`，核心口径如下（单位与常量必须写清）：
+
+- 常量：`lane_length=100m`、`avg_vehicle_length=5m`
+- lane 饱和度：`sat = min(n*5/100, 1)`
+- lane 排队长度（米）：`queue_m = halting*5`
+- 每步对 incoming lanes 求均值，得到 tls 的 `avg_saturation` / `avg_queue_m`
+- episode 聚合得到：
+  - `average_saturation / average_queue_length / max_saturation / max_queue_length`
+- CI：
+  - `CI = 0.4*clip(avg_s,1) + 0.3*clip(avg_q/50,1) + 0.3*clip(avg_delay/60,1)`
+  - `mean_congestion_index` 为窗口 CI 的均值
+
+---
+
+## 7. 建议修改位置（给 Codex 快速定位）
+
+为实现本 PRD，通常需要修改/新增以下位置：
+- 放宽 tls_targets 长度限制：`sumo_test/deepsignal/config.py`
+- benchmark 运行前的校验：`sumo_test/deepsignal/runner.py`
+- MCP reset 的校验：`sumo_test/deepsignal/mcp_server.py`
+- 逐步日志写入（采样点在 step 循环里）：`sumo_test/deepsignal/session.py` 或 `sumo_test/deepsignal/runner.py`
+- 新增 “定位 tls 对应 junction” 的工具/命令：建议扩展 `sumo_test/deepsignal/cli.py`
+
+---
+
+## 8. 验收标准（可执行、可验证）
+
+1. 配置 `scenarios.yaml` 仅包含 `cologne8` 与 `ingolstadt21`，并写入上述 10 个 `tls_targets`，能成功跑通 `run_benchmark`。
+2. 单次 episode 时长为 600s（或按配置），终端能看到进度更新。
+3. 每个 episode 都会生成逐步日志文件，行数约为 `episode_steps × tls_targets数量`（`step_length=1.0` 时约 600×(3 或 7)）。
+4. `tls_locations.json` 能覆盖 10 个 tls_id，并能在输出里看到对应 junction 的 id 与坐标。
+5. 汇总输出 `scenario_tls_metrics.json` 里，每个 scenario 的 tls 数量分别为 3 与 7（与配置一致）。
+
+---
+
+## 9. 里程碑（建议）
+
+1. 支持 `tls_targets` 任意长度 + 跑通两场景（不做逐步日志）
+2. 增加交叉口定位输出（tls_locations.json）
+3. 增加逐步日志 + 终端进度
+4. 补齐文档与小样例配置，方便复现

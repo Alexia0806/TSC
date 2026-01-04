@@ -4,8 +4,11 @@ import argparse
 import os
 from pathlib import Path
 
+from deepsignal.config import load_scenarios_config
+from deepsignal.net_utils import collect_tls_locations, export_tls_locations, resolve_net_path
 from deepsignal.runner import run_benchmark, select_targets
 from deepsignal.mcp_server import create_mcp_app
+from deepsignal.utils import make_run_id
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,6 +38,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument("--scenarios", default=default_scenarios)
     p_serve.add_argument("--host", default="0.0.0.0")
     p_serve.add_argument("--port", type=int, default=8013)
+
+    p_loc = sub.add_parser("export_tls_locations", help="Export tls->junction mapping for scenarios")
+    p_loc.add_argument("--scenarios", default=default_scenarios)
+    p_loc.add_argument("--runs-root", default=default_runs_root)
+    p_loc.add_argument("--run-id", default=None)
+    p_loc.add_argument("--scenario-id", action="append", dest="scenario_ids", default=None)
 
     return parser
 
@@ -68,6 +77,53 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "serve_mcp":
         mcp = create_mcp_app(name="sumo_center", scenarios_path=args.scenarios)
         mcp.run(transport="http", host=args.host, port=args.port)
+        return
+
+    if args.cmd == "export_tls_locations":
+        cfg = load_scenarios_config(args.scenarios)
+        run_id = args.run_id or make_run_id("locations")
+        scenarios_root = Path(cfg.scenarios_root)
+        scenario_filter = set(args.scenario_ids or [])
+        payload = []
+        for scenario in cfg.scenarios:
+            if scenario_filter and scenario.id not in scenario_filter:
+                continue
+            if not scenario.tls_targets:
+                continue
+            sumocfg_path = (scenarios_root / scenario.sumocfg).resolve()
+            net_path = resolve_net_path(sumocfg_path)
+            tls_locations = collect_tls_locations(net_path, scenario.tls_targets)
+            missing_tls = [tls_id for tls_id, entries in tls_locations.items() if not entries]
+            payload.append(
+                {
+                    "scenario_id": scenario.id,
+                    "sumocfg": scenario.sumocfg,
+                    "net_path": str(net_path),
+                    "tls_targets": list(scenario.tls_targets),
+                    "tls_locations": tls_locations,
+                    **({"missing_tls": missing_tls} if missing_tls else {}),
+                }
+            )
+            print(f"[tls_locations] scenario={scenario.id} net={net_path}")
+            for tls_id, entries in tls_locations.items():
+                if not entries:
+                    print(f"  - tls_id={tls_id} junction=NOT_FOUND")
+                    continue
+                for entry in entries:
+                    junction_id = entry.get("junction_id", "")
+                    j_type = entry.get("type", "")
+                    x = entry.get("x")
+                    y = entry.get("y")
+                    inc_count = entry.get("inc_lanes_count", 0)
+                    print(f"  - tls_id={tls_id} junction={junction_id} type={j_type} x={x} y={y} incLanes={inc_count}")
+
+        out_path = export_tls_locations(
+            run_id=run_id,
+            scenarios_root=scenarios_root,
+            runs_root=Path(args.runs_root),
+            scenarios=payload,
+        )
+        print(out_path)
         return
 
     raise SystemExit(f"unknown command: {args.cmd}")

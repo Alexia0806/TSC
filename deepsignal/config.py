@@ -8,8 +8,8 @@ import yaml
 
 
 DEFAULT_SCENARIOS_ROOT = "sumo-scenarios-main"
-DEFAULT_WARMUP_SECONDS = 600
-DEFAULT_EPISODE_SECONDS = 3600
+DEFAULT_WARMUP_SECONDS = 60
+DEFAULT_EPISODE_SECONDS = 600
 DEFAULT_DECISION_INTERVAL = 10
 DEFAULT_METRIC_WINDOW_SECONDS = 60
 DEFAULT_STEP_LENGTH = 1.0
@@ -33,8 +33,6 @@ class ScenarioSpec:
             raise ValueError("scenario.id must be non-empty")
         if not self.sumocfg:
             raise ValueError(f"scenario[{self.id}].sumocfg must be non-empty")
-        if self.tls_targets and len(self.tls_targets) != 3:
-            raise ValueError(f"scenario[{self.id}].tls_targets must have length 3 (got {len(self.tls_targets)})")
         if self.tls_others_policy not in {"keep_sumo", "fixed"}:
             raise ValueError(
                 f"scenario[{self.id}].tls_others_policy must be keep_sumo or fixed (got {self.tls_others_policy})"

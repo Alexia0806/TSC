@@ -97,6 +97,34 @@ class TlsMetricsCollector:
         self._window_max_avg_s = 0.0
         self._window_max_avg_q = 0.0
 
+    def snapshot(self, *, include_partial_window: bool = True) -> TlsEpisodeMetrics:
+        if self._total_steps <= 0:
+            return TlsEpisodeMetrics(
+                average_saturation=0.0,
+                average_queue_length=0.0,
+                max_saturation=0.0,
+                max_queue_length=0.0,
+                mean_congestion_index=0.0,
+            )
+        avg_s = self._sum_avg_s / self._total_steps
+        avg_q = self._sum_avg_q / self._total_steps
+        mean_ci = 0.0
+        cis = list(self._window_cis)
+        if include_partial_window and self._window_steps > 0:
+            avg_win_s = self._window_sum_avg_s / self._window_steps
+            avg_win_q = self._window_sum_avg_q / self._window_steps
+            avg_win_d = self._window_sum_avg_delay / self._window_steps
+            cis.append(compute_ci(avg_win_s, avg_win_q, avg_win_d))
+        if cis:
+            mean_ci = sum(cis) / len(cis)
+        return TlsEpisodeMetrics(
+            average_saturation=avg_s,
+            average_queue_length=avg_q,
+            max_saturation=self._max_avg_s,
+            max_queue_length=self._max_avg_q,
+            mean_congestion_index=mean_ci,
+        )
+
     def finish(self) -> TlsEpisodeMetrics:
         self._flush_window()
         if self._total_steps <= 0:
@@ -122,4 +150,3 @@ class TlsMetricsCollector:
             "window_steps": self._window_steps,
             "window_cis": len(self._window_cis),
         }
-

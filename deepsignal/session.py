@@ -16,6 +16,7 @@ from loguru import logger
 
 from deepsignal.config import ScenarioSpec
 from deepsignal.metrics import AVG_VEHICLE_LENGTH_M, LANE_LENGTH_M, TlsEpisodeMetrics, TlsMetricsCollector
+from deepsignal.step_logger import StepMetricsLogger
 from deepsignal.utils import get_tls_program_logics
 
 
@@ -108,11 +109,20 @@ class SumoSessionState:
 
 
 class SumoSession:
-    def __init__(self, *, scenario: ScenarioSpec, scenarios_root: Path, seed: int, gui: bool):
+    def __init__(
+        self,
+        *,
+        scenario: ScenarioSpec,
+        scenarios_root: Path,
+        seed: int,
+        gui: bool,
+        step_logger: StepMetricsLogger | None = None,
+    ):
         self.scenario = scenario
         self.scenarios_root = scenarios_root
         self.seed = int(seed)
         self.gui = bool(gui)
+        self._step_logger = step_logger
 
         self.session_id = f"{scenario.id}_{self.seed}"
         self._conn: traci.Connection | None = None
@@ -132,6 +142,10 @@ class SumoSession:
         if self._conn is None:
             raise RuntimeError("session not started")
         return self._conn
+
+    @property
+    def episode_elapsed_s(self) -> float:
+        return float(self._episode_steps) * float(self.scenario.step_length)
 
     def start(self) -> None:
         if self._conn is not None:
@@ -192,15 +206,29 @@ class SumoSession:
                     pass
             raise
 
+        self._tls_lanes = {tls_id: _tls_incoming_lanes(self.conn, tls_id) for tls_id in self.scenario.tls_targets}
+
         warmup_steps = _seconds_to_steps(self.scenario.warmup_seconds, self.scenario.step_length)
         if warmup_steps > 0:
-            for _ in range(warmup_steps):
+            warmup_collectors: dict[str, TlsMetricsCollector] | None = None
+            if self._step_logger is not None:
+                window_steps = _seconds_to_steps(self.scenario.metric_window_seconds, self.scenario.step_length)
+                warmup_collectors = {
+                    tls_id: TlsMetricsCollector(window_seconds=window_steps) for tls_id in self.scenario.tls_targets
+                }
+            for step_index in range(1, warmup_steps + 1):
                 self.conn.simulationStep()
+                if warmup_collectors is not None:
+                    self._collect_metrics_step(
+                        collectors=warmup_collectors,
+                        phase="warmup",
+                        step_index=step_index,
+                        update_phase=False,
+                    )
 
         self._episode_steps = 0
         self._done = False
 
-        self._tls_lanes = {tls_id: _tls_incoming_lanes(self.conn, tls_id) for tls_id in self.scenario.tls_targets}
         self._init_tls_program_context()
         self._collectors = {
             tls_id: TlsMetricsCollector(
@@ -257,6 +285,11 @@ class SumoSession:
             self._conn.close()
         finally:
             self._conn = None
+            if self._step_logger is not None:
+                try:
+                    self._step_logger.close()
+                finally:
+                    self._step_logger = None
 
     def get_state(self) -> dict[str, Any]:
         sim_time = float(self.conn.simulation.getTime())
@@ -387,7 +420,12 @@ class SumoSession:
         for _ in range(steps):
             self.conn.simulationStep()
             self._episode_steps += 1
-            self._collect_metrics_step()
+            self._collect_metrics_step(
+                collectors=self._collectors,
+                phase="episode",
+                step_index=self._episode_steps,
+                update_phase=True,
+            )
             if episode_total_steps > 0 and self._episode_steps >= episode_total_steps:
                 self._done = True
                 break
@@ -409,12 +447,21 @@ class SumoSession:
             for k in list(phase_counts.keys()):
                 phase_counts[k] = 0
 
-    def _collect_metrics_step(self) -> None:
-        self._update_phase_and_passed_counts()
-        for tls_id, collector in self._collectors.items():
+    def _collect_metrics_step(
+        self,
+        *,
+        collectors: dict[str, TlsMetricsCollector],
+        phase: str,
+        step_index: int,
+        update_phase: bool,
+    ) -> None:
+        if update_phase:
+            self._update_phase_and_passed_counts()
+        for tls_id, collector in collectors.items():
             lanes = self._tls_lanes.get(tls_id, [])
             if not lanes:
                 collector.add_step(avg_saturation=0.0, avg_queue_m=0.0, avg_delay_s=0.0)
+                self._log_step_metrics(tls_id=tls_id, collector=collector, phase=phase, step_index=step_index)
                 continue
 
             sats = []
@@ -430,6 +477,27 @@ class SumoSession:
             avg_q = sum(queues) / len(queues) if queues else 0.0
             avg_d = sum(delays) / len(delays) if delays else 0.0
             collector.add_step(avg_saturation=avg_s, avg_queue_m=avg_q, avg_delay_s=avg_d)
+            self._log_step_metrics(tls_id=tls_id, collector=collector, phase=phase, step_index=step_index)
+
+    def _log_step_metrics(
+        self,
+        *,
+        tls_id: str,
+        collector: TlsMetricsCollector,
+        phase: str,
+        step_index: int,
+    ) -> None:
+        if self._step_logger is None:
+            return
+        metrics = collector.snapshot(include_partial_window=True)
+        sim_time = float(self.conn.simulation.getTime())
+        self._step_logger.log_step(
+            tls_id=str(tls_id),
+            step_index=int(step_index),
+            sim_time=sim_time,
+            phase=str(phase),
+            metrics=metrics,
+        )
 
     def _update_phase_and_passed_counts(self) -> None:
         now = float(self.conn.simulation.getTime())

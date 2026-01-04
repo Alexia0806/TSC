@@ -28,7 +28,7 @@ def _build_tls_actions_json_schema(*, allowed_tls_ids: list[str]) -> dict[str, A
 
     return {
         "type": "object",
-        "properties": {"actions": {"type": "array", "items": item}},
+        "properties": {"actions": {"type": "array", "items": item, "maxItems": 1}},
         "required": ["actions"],
         "additionalProperties": False,
     }
@@ -104,11 +104,16 @@ class LLMControllerAdapter(Controller):
     def __init__(self, model: LMStudioModel, *, fallback: Controller | None = None):
         self.model = model
         self.fallback = fallback
+        self._cursor = 0
 
     def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
         state = session.get_state()
         scenario = getattr(session, "scenario", None)
         allowed_tls_ids = [str(x) for x in (getattr(scenario, "tls_targets", None) or [])]
+        if not allowed_tls_ids:
+            return {"actions": []}
+        target_tls_id = self._pick_tls_id(allowed_tls_ids)
+        allowed_tls_ids = [target_tls_id] if target_tls_id else []
         prompt = self._build_prompt(state, allowed_tls_ids=allowed_tls_ids)
         payload = {
             "model": self.model.model_id,
@@ -140,18 +145,21 @@ class LLMControllerAdapter(Controller):
             json_text = extract_first_json_object(content) or content
             try:
                 parsed = json.loads(json_text)
-                sanitized = self._sanitize_actions(parsed, allowed_tls_ids=allowed_tls_ids)
+                sanitized = self._sanitize_actions(parsed, allowed_tls_ids=allowed_tls_ids, max_actions=1)
                 if sanitized is not None:
                     return sanitized
             except Exception:  # noqa: BLE001
                 pass
             logger.warning("LLM output not valid JSON (attempt {}): {}", attempt + 1, content[:2000])
         if self.fallback is not None:
-            return self.fallback.decide(session)
+            raw = self.fallback.decide(session)
+            sanitized = self._sanitize_actions(raw, allowed_tls_ids=allowed_tls_ids, max_actions=1)
+            if sanitized is not None:
+                return sanitized
         return {"actions": []}
 
     @staticmethod
-    def _sanitize_actions(parsed: Any, *, allowed_tls_ids: list[str]) -> dict[str, Any] | None:
+    def _sanitize_actions(parsed: Any, *, allowed_tls_ids: list[str], max_actions: int) -> dict[str, Any] | None:
         if not isinstance(parsed, dict):
             return None
         actions = parsed.get("actions")
@@ -186,14 +194,25 @@ class LLMControllerAdapter(Controller):
                 except Exception:  # noqa: BLE001
                     clean["extend_s"] = 0.0
             out_actions.append(clean)
+            if max_actions and len(out_actions) >= int(max_actions):
+                break
         return {"actions": out_actions}
+
+    def _pick_tls_id(self, allowed_tls_ids: list[str]) -> str | None:
+        if not allowed_tls_ids:
+            return None
+        index = self._cursor % len(allowed_tls_ids)
+        self._cursor += 1
+        return str(allowed_tls_ids[index])
 
     @staticmethod
     def _build_prompt(state: dict[str, Any], *, allowed_tls_ids: list[str]) -> str:
         tls = state.get("tls") or {}
         allowed = [str(x) for x in allowed_tls_ids if str(x).strip()]
+        if allowed:
+            tls = {k: v for k, v in tls.items() if str(k) in set(allowed)}
         lines = [
-            "Return JSON: {\"actions\": [{\"tls_id\":...,\"action_type\":\"phase_select\",\"phase_id\":int,\"duration_s\":int}]}",
+            "Return JSON with a single action: {\"actions\": [{\"tls_id\":...,\"action_type\":\"phase_select\",\"phase_id\":int,\"duration_s\":int}]}",
             f"Only use tls_id from this list: {json.dumps(allowed, ensure_ascii=False)}",
             "State:",
         ]
@@ -233,85 +252,91 @@ class PhaseDurationPromptController(Controller):
         self.model = model
         self.fallback = fallback
         self._plans: dict[str, tuple[int, float]] = {}
+        self._cursor = 0
 
     def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
         now = float(session.conn.simulation.getTime())
+        targets = [str(x) for x in session.scenario.tls_targets if str(x).strip()]
+        if not targets:
+            return {"actions": []}
+        tls_id_str = targets[self._cursor % len(targets)]
+        self._cursor += 1
 
-        fallback_actions: dict[str, dict[str, Any]] = {}
-        if self.fallback is not None:
+        def _fallback_action() -> dict[str, Any] | None:
+            if self.fallback is None:
+                return None
             try:
                 raw = self.fallback.decide(session) or {}
-                for a in raw.get("actions") or []:
-                    if isinstance(a, dict) and a.get("tls_id"):
-                        fallback_actions[str(a.get("tls_id"))] = a
+                for action in raw.get("actions") or []:
+                    if isinstance(action, dict) and str(action.get("tls_id")) == tls_id_str:
+                        return action
             except Exception:  # noqa: BLE001
-                fallback_actions = {}
+                return None
+            return None
 
-        actions: list[dict[str, Any]] = []
-        for tls_id in session.scenario.tls_targets:
-            tls_id_str = str(tls_id)
-
-            planned = self._plans.get(tls_id_str)
-            if planned is not None:
-                phase_id, end_time = planned
-                if now < float(end_time):
-                    remaining = max(1, int(round(float(end_time) - now)))
-                    actions.append(
+        planned = self._plans.get(tls_id_str)
+        if planned is not None:
+            phase_id, end_time = planned
+            if now < float(end_time):
+                remaining = max(1, int(round(float(end_time) - now)))
+                return {
+                    "actions": [
                         {
                             "tls_id": tls_id_str,
                             "action_type": "phase_select",
                             "phase_id": int(phase_id),
                             "duration_s": int(remaining),
                         }
-                    )
-                    continue
+                    ]
+                }
+            self._plans.pop(tls_id_str, None)
 
-            scenario_desc, state_desc, phase_count = session.get_tls_prompt_context(tls_id_str)
-            user_prompt = f"交通场景：\n{scenario_desc}\n\n交通状态：\n{state_desc}\n"
+        scenario_desc, state_desc, phase_count = session.get_tls_prompt_context(tls_id_str)
+        user_prompt = f"交通场景：\n{scenario_desc}\n\n交通状态：\n{state_desc}\n"
 
-            url = self.model.base_url.rstrip("/") + "/chat/completions"
-            payload = {
-                "model": self.model.model_id,
-                "temperature": float(self.model.temperature),
-                "max_tokens": int(self.model.max_tokens),
-                "messages": [
-                    {"role": "system", "content": CN_PHASE_DURATION_SYSTEM_PROMPT},
-                    {"role": "user", "content": user_prompt},
-                ],
-            }
+        url = self.model.base_url.rstrip("/") + "/chat/completions"
+        payload = {
+            "model": self.model.model_id,
+            "temperature": float(self.model.temperature),
+            "max_tokens": int(self.model.max_tokens),
+            "messages": [
+                {"role": "system", "content": CN_PHASE_DURATION_SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
 
-            try:
-                resp = requests.post(url, json=payload, timeout=float(self.model.timeout_s))
-                resp.raise_for_status()
-                data = resp.json()
-                content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("LLM request failed for tls {}: {}", tls_id_str, exc)
-                content = ""
+        try:
+            resp = requests.post(url, json=payload, timeout=float(self.model.timeout_s))
+            resp.raise_for_status()
+            data = resp.json()
+            content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("LLM request failed for tls {}: {}", tls_id_str, exc)
+            content = ""
 
-            parsed = _parse_cn_phase_duration(str(content))
-            if parsed is None:
-                fallback_action = fallback_actions.get(tls_id_str)
-                if isinstance(fallback_action, dict):
-                    actions.append(fallback_action)
-                continue
+        parsed = _parse_cn_phase_duration(str(content))
+        if parsed is None:
+            fallback_action = _fallback_action()
+            if isinstance(fallback_action, dict):
+                return {"actions": [fallback_action]}
+            return {"actions": []}
 
-            phase_id, duration_s = parsed
-            if phase_count <= 0 or phase_id < 0 or phase_id >= int(phase_count):
-                fallback_action = fallback_actions.get(tls_id_str)
-                if isinstance(fallback_action, dict):
-                    actions.append(fallback_action)
-                continue
+        phase_id, duration_s = parsed
+        if phase_count <= 0 or phase_id < 0 or phase_id >= int(phase_count):
+            fallback_action = _fallback_action()
+            if isinstance(fallback_action, dict):
+                return {"actions": [fallback_action]}
+            return {"actions": []}
 
-            duration_s = max(20, min(int(duration_s), 90))
-            self._plans[tls_id_str] = (int(phase_id), now + float(duration_s))
-            actions.append(
+        duration_s = max(20, min(int(duration_s), 90))
+        self._plans[tls_id_str] = (int(phase_id), now + float(duration_s))
+        return {
+            "actions": [
                 {
                     "tls_id": tls_id_str,
                     "action_type": "phase_select",
                     "phase_id": int(phase_id),
                     "duration_s": int(duration_s),
                 }
-            )
-
-        return {"actions": actions}
+            ]
+        }

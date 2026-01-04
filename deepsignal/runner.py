@@ -29,7 +29,9 @@ from deepsignal.metrics import (
     TlsEpisodeMetrics,
     compute_ci,
 )
+from deepsignal.net_utils import collect_tls_locations, export_tls_locations, resolve_net_path
 from deepsignal.session import SumoSession
+from deepsignal.step_logger import StepMetricsLogger
 from deepsignal.utils import ensure_dir, make_run_id, utc_now_iso
 
 
@@ -54,6 +56,37 @@ def _model_label(model) -> str:  # noqa: ANN001
             return f"{name} ({algo})"
         return name or algo
     return str(getattr(model, "name", "") or "").strip()
+
+
+def _safe_component(value: str) -> str:
+    value = str(value or "").strip()
+    if not value:
+        return "unknown"
+    out = []
+    for ch in value:
+        if ch.isalnum() or ch in {"-", "_", "."}:
+            out.append(ch)
+        else:
+            out.append("_")
+    return "".join(out).strip("_") or "unknown"
+
+
+def _print_tls_locations_summary(scenarios_payload: list[dict[str, Any]]) -> None:
+    for scenario in scenarios_payload:
+        scenario_id = scenario.get("scenario_id", "")
+        net_path = scenario.get("net_path", "")
+        print(f"[tls_locations] scenario={scenario_id} net={net_path}")
+        for tls_id, entries in (scenario.get("tls_locations") or {}).items():
+            if not entries:
+                print(f"  - tls_id={tls_id} junction=NOT_FOUND")
+                continue
+            for entry in entries:
+                junction_id = entry.get("junction_id", "")
+                j_type = entry.get("type", "")
+                x = entry.get("x")
+                y = entry.get("y")
+                inc_count = entry.get("inc_lanes_count", 0)
+                print(f"  - tls_id={tls_id} junction={junction_id} type={j_type} x={x} y={y} incLanes={inc_count}")
 
 
 def select_targets(
@@ -165,38 +198,104 @@ def run_benchmark(
 ) -> Path:
     scenario_cfg = load_scenarios_config(scenarios_path)
     model_cfg = load_models_config(models_path)
+    seed_list = _iter_seeds(seeds)
 
     if run_id is None:
         run_id = make_run_id("benchmark")
     out_dir = ensure_dir(Path(runs_root) / run_id / "metrics")
 
-    manifest = _build_manifest(run_id, scenario_cfg, model_cfg, _iter_seeds(seeds))
+    manifest = _build_manifest(run_id, scenario_cfg, model_cfg, seed_list)
     (out_dir / "run_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
 
     scenario_by_id = scenario_cfg.by_id()
     results: dict[str, dict[str, dict[str, Any]]] = {}
 
+    scenarios_root = Path(scenario_cfg.scenarios_root)
+    tls_location_payload: list[dict[str, Any]] = []
+    for scenario in scenario_cfg.scenarios:
+        if not scenario.tls_targets:
+            continue
+        sumocfg_path = (scenarios_root / scenario.sumocfg).resolve()
+        net_path = resolve_net_path(sumocfg_path)
+        tls_locations = collect_tls_locations(net_path, scenario.tls_targets)
+        missing_tls = [tls_id for tls_id, entries in tls_locations.items() if not entries]
+        if missing_tls:
+            logger.warning("scenario {} missing tls junctions in {}: {}", scenario.id, net_path, missing_tls)
+        tls_location_payload.append(
+            {
+                "scenario_id": scenario.id,
+                "sumocfg": scenario.sumocfg,
+                "net_path": str(net_path),
+                "tls_targets": list(scenario.tls_targets),
+                "tls_locations": tls_locations,
+                **({"missing_tls": missing_tls} if missing_tls else {}),
+            }
+        )
+    if tls_location_payload:
+        export_tls_locations(
+            run_id=run_id,
+            scenarios_root=scenarios_root,
+            runs_root=Path(runs_root),
+            scenarios=tls_location_payload,
+        )
+        _print_tls_locations_summary(tls_location_payload)
+
+    total_episodes = len(model_cfg.models) * len(scenario_cfg.scenarios) * len(seed_list)
+    completed_episodes = 0
+
     for model in model_cfg.models:
         model_label = _model_label(model)
+        model_dir = _safe_component(model_label)
         model_results: dict[str, dict[str, Any]] = {}
         for scenario in scenario_cfg.scenarios:
-            if not scenario.tls_targets or len(scenario.tls_targets) != 3:
+            if not scenario.tls_targets:
                 raise ValueError(
-                    f"scenario[{scenario.id}] tls_targets must be set to 3 items before running benchmark; "
-                    "run select_targets first"
+                    f"scenario[{scenario.id}] tls_targets must be set before running benchmark; run select_targets first"
                 )
 
             by_seed: dict[str, dict[str, Any]] = {}
-            for seed in _iter_seeds(seeds):
-                session = SumoSession(scenario=scenario_by_id[scenario.id], scenarios_root=Path(scenario_cfg.scenarios_root), seed=seed, gui=gui)
+            for seed in seed_list:
+                log_dir = Path(runs_root) / run_id / "logs" / model_dir / scenario.id / str(seed)
+                log_path = log_dir / "step_metrics.csv"
+                step_logger = StepMetricsLogger(
+                    log_path,
+                    model_name=model_label,
+                    scenario_id=scenario.id,
+                    seed=seed,
+                )
+                session = SumoSession(
+                    scenario=scenario_by_id[scenario.id],
+                    scenarios_root=scenarios_root,
+                    seed=seed,
+                    gui=gui,
+                    step_logger=step_logger,
+                )
                 try:
                     session.start()
                     controller = _make_controller(model_cfg, model, fallback=MaxPressureController())
-                    _run_episode(session, controller)
+                    print(
+                        f"[progress] {completed_episodes}/{total_episodes} episodes | "
+                        f"model={model_label} scenario={scenario.id} seed={seed}"
+                    )
+                    done_count = completed_episodes
+
+                    def _progress() -> None:
+                        print(
+                            f"[progress] {done_count}/{total_episodes} episodes | "
+                            f"model={model_label} scenario={scenario.id} seed={seed} "
+                            f"episode={session.episode_elapsed_s:.0f}/{session.scenario.episode_seconds:.0f}s"
+                        )
+
+                    _run_episode(
+                        session,
+                        controller,
+                        progress_cb=_progress,
+                    )
                     tls_metrics = session.get_metrics()
                     by_seed[str(seed)] = {tls_id: metrics.as_dict() for tls_id, metrics in tls_metrics.items()}
                 finally:
                     session.close()
+                completed_episodes += 1
 
             aggregated = _aggregate_tls_metrics(by_seed)
             if save_by_seed:
@@ -233,7 +332,7 @@ def _make_controller(model_cfg: ModelsConfig, model, *, fallback):  # noqa: ANN0
     return fallback
 
 
-def _run_episode(session: SumoSession, controller) -> None:  # noqa: ANN001
+def _run_episode(session: SumoSession, controller, *, progress_cb=None) -> None:  # noqa: ANN001
     while True:
         action = controller.decide(session)
         try:
@@ -241,6 +340,11 @@ def _run_episode(session: SumoSession, controller) -> None:  # noqa: ANN001
         except Exception as exc:  # noqa: BLE001
             logger.warning("apply_action failed, skipping action: {}", exc)
         state = session.step(int(session.scenario.decision_interval))
+        if progress_cb is not None:
+            try:
+                progress_cb()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("progress callback failed: {}", exc)
         if state.done:
             return
 
