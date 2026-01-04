@@ -1,0 +1,92 @@
+scenarios_root: "sumo-scenarios-main"
+scenarios:
+  - id: "BadHersfeld_osm_duarouter"
+    sumocfg: "BadHersfeld/osm/duarouter.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+
+  - id: "BadHersfeld_osm_osm"
+    sumocfg: "BadHersfeld/osm/osm.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+
+  - id: "bologna_acosta_run"
+    sumocfg: "bologna/acosta/run.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+
+  - id: "bologna_joined_run"
+    sumocfg: "bologna/joined/run.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+
+  - id: "Doerpfeldstr_all_modes"
+    sumocfg: "Doerpfeldstr/all_modes.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+
+  - id: "germany-motorways_run"
+    sumocfg: "germany-motorways/run.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+
+  - id: "port_tutorials_port_brunswick_osm"
+    sumocfg: "port_tutorials/port_brunswick/osm.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+
+  - id: "port_tutorials_port_luebeck_port_tutorial"
+    sumocfg: "port_tutorials/port_lübeck/port_tutorial.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+
+  - id: "Wildau_flow1_Spaet"
+    sumocfg: "Wildau/flow1_Spaet.sumocfg"
+    split: "train"
+    tls_targets: []
+    tls_others_policy: "keep_sumo"
+    warmup_seconds: 600
+    episode_seconds: 3600
+    decision_interval: 10
+    metric_window_seconds: 60
+

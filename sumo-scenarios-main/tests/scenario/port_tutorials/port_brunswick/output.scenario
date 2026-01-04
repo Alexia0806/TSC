@@ -1,0 +1,50 @@
+Loading net-file from 'osm.net.xml.gz' ... done (2257ms).
+Loading additional-files from 'osm.poly.xml' ... done (683ms).
+Loading additional-files from 'osm_stops.add.xml' ... done (35ms).
+Loading route-files incrementally from 'osm_pt.rou.xml'
+Loading route-files incrementally from 'osm.passenger.trips.xml'
+Loading route-files incrementally from 'osm.truck.trips.xml'
+Loading route-files incrementally from 'osm.pedestrian.rou.xml'
+Loading route-files incrementally from 'osm.rail.trips.xml'
+Loading route-files incrementally from 'osm.ship.trips.xml'
+Loading done.
+Simulation version v1_24_0+1758-175a17cea03 started with time: 0.00.
+Simulation ended at time: 1000.00.
+Reason: The final simulation step has been reached.
+Performance:
+ Duration: 12.69s
+ Real time factor: 78.8022
+ UPS: 24391.568164
+ UPS-Persons: 46033.096927
+Vehicles:
+ Inserted: 958 (Loaded: 965)
+ Running: 456
+ Waiting: 0
+ Teleports: 1 (Yield: 1)
+Persons:
+ Inserted: 1207 (Loaded: 1213)
+ Running: 1143
+ Jammed: 1
+Statistics (avg of 502):
+ RouteLength: 3094.86
+ Speed: 8.97
+ Duration: 360.88
+ WaitingTime: 61.26
+ TimeLoss: 117.95
+ DepartDelay: 0.54
+Pedestrian Statistics (avg of 86 walks):
+ RouteLength: 361.17
+ Duration: 291.72
+ TimeLoss: 36.12
+Ride Statistics (avg of 22 rides):
+ WaitingTime: 101.45
+ RouteLength: 1076.18
+ Duration: 155.73
+ Bus: 10
+ Train: 12
+DijkstraRouter answered 26912 queries and explored 12.49 edges on average.
+DijkstraRouter spent 0.16s answering queries (0.01ms on average).
+DijkstraRouter answered 864 queries and explored 1062.03 edges on average.
+DijkstraRouter spent 1.45s answering queries (1.68ms on average).
+DijkstraRouter answered 8 queries and explored 38.38 edges on average.
+DijkstraRouter spent 0.00s answering queries (0.00ms on average).

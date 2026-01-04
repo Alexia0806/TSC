@@ -12,6 +12,9 @@ RUN uv sync --frozen --no-dev
 
 COPY constants.py ${APP_HOME}/constants.py
 COPY sumo_server.py ${APP_HOME}/sumo_server.py
+COPY deepsignal ${APP_HOME}/deepsignal
+COPY scenarios.yaml ${APP_HOME}/scenarios.yaml
+COPY models.yaml ${APP_HOME}/models.yaml
 COPY server ${APP_HOME}/server
 COPY support ${APP_HOME}/support
 COPY config ${APP_HOME}/config
@@ -47,6 +50,9 @@ RUN chmod +x /usr/local/bin/sumo-center
 # 运行时需要依赖与源码
 COPY --from=builder ${APP_HOME}/.venv ${APP_HOME}/.venv
 COPY --from=builder ${APP_HOME}/constants.py ${APP_HOME}/constants.py
+COPY --from=builder ${APP_HOME}/deepsignal ${APP_HOME}/deepsignal
+COPY --from=builder ${APP_HOME}/scenarios.yaml ${APP_HOME}/scenarios.yaml
+COPY --from=builder ${APP_HOME}/models.yaml ${APP_HOME}/models.yaml
 COPY --from=builder ${APP_HOME}/config ${APP_HOME}/config
 COPY --from=builder ${APP_HOME}/server ${APP_HOME}/server
 COPY --from=builder ${APP_HOME}/support ${APP_HOME}/support

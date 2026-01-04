@@ -1,0 +1,28 @@
+Loading net-file from 'network.net.xml.gz' ... done (121ms).
+Loading additional-files from 'busStops.add.xml' ... done (50ms).
+Loading route-files incrementally from 'bus_route.rou.xml'
+Loading route-files incrementally from 'vType.xml'
+Loading route-files incrementally from 'PKW_automatic.rou.xml.gz'
+Loading route-files incrementally from 'LKW_automatic.rou.xml'
+Loading done.
+Simulation version v1_24_0+1758-175a17cea03 started with time: 0.00.
+Simulation ended at time: 1000.00.
+Reason: The final simulation step has been reached.
+Performance:
+ Duration: 16.40s
+ Real time factor: 60.9868
+ UPS: 60868.085625
+Vehicles:
+ Inserted: 5903 (Loaded: 5927)
+ Running: 1236
+ Waiting: 14
+ Emergency Braking: 1
+Statistics (avg of 4667):
+ RouteLength: 1626.54
+ Speed: 9.39
+ Duration: 180.85
+ WaitingTime: 46.18
+ TimeLoss: 61.20
+ DepartDelay: 0.93
+DijkstraRouter answered 5888 queries and explored 94.49 edges on average.
+DijkstraRouter spent 0.39s answering queries (0.07ms on average).

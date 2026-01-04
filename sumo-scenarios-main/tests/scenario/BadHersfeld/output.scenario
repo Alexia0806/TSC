@@ -1,0 +1,44 @@
+Loading net-file from 'osm_edited.net.xml.gz' ... done (2339ms).
+Loading additional-files from 'pt_vtypes.xml' ... done (47ms).
+Loading additional-files from 'gtfs_publictransport.add.xml' ... done (68ms).
+Loading additional-files from 'gtfs_publictransport.rou.xml' ...
+ done (73ms).
+Loading additional-files from 'osm_polygons.add.xml' ... done (2354ms).
+Loading additional-files from 'defaults/basic.vType.xml' ... done (14ms).
+Loading additional-files from 'osm_complete_parking_areas.add.xml' ... done (189ms).
+Loading additional-files from 'osm_parking_rerouters.add.xml' ... done (230ms).
+Loading additional-files from 'induction_loops.add.xml' ... done (16ms).
+Loading additional-files from 'edge_lane_data.add.xml' ... done (46ms).
+Loading additional-files from 'obstacle_seilerweg.add.xml' ... done (14ms).
+Loading route-files incrementally from '../demand/osm_activitygen_present_no_prt.rou.xml.gz'
+Loading done.
+Simulation version v1_24_0+1758-175a17cea03 started with time: 0.00.
+Simulation ended at time: 10000.00.
+Reason: The final simulation step has been reached.
+Performance:
+ Duration: 6.53s
+ Real time factor: 1532.33
+ UPS: 10755.746246
+ UPS-Persons: 32.025743
+Vehicles:
+ Inserted: 9 (Loaded: 654)
+ Running: 7
+ Waiting: 0
+Persons:
+ Inserted: 1 (Loaded: 2)
+ Running: 1
+Statistics (avg of 2):
+ RouteLength: 404.34
+ Speed: 4.27
+ Duration: 96.00
+ WaitingTime: 7.50
+ TimeLoss: 43.36
+ DepartDelay: 3.00
+AStarRouter answered 2 queries and explored 1.00 edges on average.
+AStarRouter spent 0.00s answering queries (0.00ms on average).
+AStarRouter answered 2 queries and explored 1.00 edges on average.
+AStarRouter spent 0.00s answering queries (0.00ms on average).
+AStarRouter answered 2 queries and explored 1.00 edges on average.
+AStarRouter spent 0.00s answering queries (0.00ms on average).
+AStarRouter answered 1 queries and explored 1.00 edges on average.
+AStarRouter spent 0.00s answering queries (0.00ms on average).

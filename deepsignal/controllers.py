@@ -1,0 +1,202 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from typing import Any
+
+import requests
+from loguru import logger
+
+from deepsignal.utils import extract_first_json_object
+
+
+def _build_tls_actions_json_schema(*, allowed_tls_ids: list[str]) -> dict[str, Any]:
+    tls_enum = [str(x).strip() for x in allowed_tls_ids if str(x).strip()]
+    item: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "tls_id": {"type": "string", **({"enum": tls_enum} if tls_enum else {})},
+            "action_type": {"type": "string", "enum": ["phase_select", "phase_extend"]},
+            "phase_id": {"type": "integer"},
+            "duration_s": {"type": "number"},
+            "extend_s": {"type": "number"},
+        },
+        "required": ["tls_id", "action_type"],
+        "additionalProperties": False,
+    }
+
+    return {
+        "type": "object",
+        "properties": {"actions": {"type": "array", "items": item}},
+        "required": ["actions"],
+        "additionalProperties": False,
+    }
+
+
+class Controller:
+    def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
+        raise NotImplementedError
+
+
+class MaxPressureController(Controller):
+    def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
+        actions: list[dict[str, Any]] = []
+        decision_duration = int(session.scenario.decision_interval)
+        conn = session.conn
+        for tls_id in session.scenario.tls_targets:
+            try:
+                logic = conn.trafficlight.getCompleteRedYellowGreenDefinition(tls_id)[0]
+                phases = list(logic.phases)
+                controlled = conn.trafficlight.getControlledLinks(tls_id)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("max_pressure: failed to read tls {} definition: {}", tls_id, exc)
+                continue
+
+            best_phase = None
+            best_pressure = None
+            for phase_index, phase in enumerate(phases):
+                state = getattr(phase, "state", "")
+                incoming = 0.0
+                outgoing = 0.0
+                for link_index, group in enumerate(controlled):
+                    if link_index >= len(state):
+                        continue
+                    if state[link_index] not in {"G", "g"}:
+                        continue
+                    for link in group:
+                        if not link:
+                            continue
+                        from_lane, to_lane = link[0], link[1]
+                        if from_lane:
+                            incoming += float(conn.lane.getLastStepVehicleNumber(from_lane))
+                        if to_lane:
+                            outgoing += float(conn.lane.getLastStepVehicleNumber(to_lane))
+                pressure = incoming - outgoing
+                if best_pressure is None or pressure > best_pressure:
+                    best_pressure = pressure
+                    best_phase = phase_index
+
+            if best_phase is None:
+                continue
+            actions.append(
+                {
+                    "tls_id": tls_id,
+                    "action_type": "phase_select",
+                    "phase_id": int(best_phase),
+                    "duration_s": int(decision_duration),
+                }
+            )
+
+        return {"actions": actions}
+
+
+@dataclass
+class LMStudioModel:
+    base_url: str
+    model_id: str
+    temperature: float = 0.0
+    max_tokens: int = 256
+    timeout_s: float = 180.0
+
+
+class LLMControllerAdapter(Controller):
+    def __init__(self, model: LMStudioModel, *, fallback: Controller | None = None):
+        self.model = model
+        self.fallback = fallback
+
+    def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
+        state = session.get_state()
+        scenario = getattr(session, "scenario", None)
+        allowed_tls_ids = [str(x) for x in (getattr(scenario, "tls_targets", None) or [])]
+        prompt = self._build_prompt(state, allowed_tls_ids=allowed_tls_ids)
+        payload = {
+            "model": self.model.model_id,
+            "temperature": float(self.model.temperature),
+            "max_tokens": int(self.model.max_tokens),
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "tls_actions",
+                    "schema": _build_tls_actions_json_schema(allowed_tls_ids=allowed_tls_ids),
+                    "strict": True,
+                },
+            },
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are a traffic signal controller. Output STRICT JSON only. No extra text.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+        }
+
+        url = self.model.base_url.rstrip("/") + "/chat/completions"
+        for attempt in range(2):
+            resp = requests.post(url, json=payload, timeout=float(self.model.timeout_s))
+            resp.raise_for_status()
+            data = resp.json()
+            content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            json_text = extract_first_json_object(content) or content
+            try:
+                parsed = json.loads(json_text)
+                sanitized = self._sanitize_actions(parsed, allowed_tls_ids=allowed_tls_ids)
+                if sanitized is not None:
+                    return sanitized
+            except Exception:  # noqa: BLE001
+                pass
+            logger.warning("LLM output not valid JSON (attempt {}): {}", attempt + 1, content[:2000])
+        if self.fallback is not None:
+            return self.fallback.decide(session)
+        return {"actions": []}
+
+    @staticmethod
+    def _sanitize_actions(parsed: Any, *, allowed_tls_ids: list[str]) -> dict[str, Any] | None:
+        if not isinstance(parsed, dict):
+            return None
+        actions = parsed.get("actions")
+        if not isinstance(actions, list):
+            return None
+        allowed = {str(x) for x in allowed_tls_ids if str(x).strip()}
+        out_actions: list[dict[str, Any]] = []
+        for raw in actions:
+            if not isinstance(raw, dict):
+                continue
+            tls_id = str(raw.get("tls_id") or "").strip()
+            if allowed and tls_id not in allowed:
+                continue
+            action_type = str(raw.get("action_type") or "").strip()
+            if action_type not in {"phase_select", "phase_extend"}:
+                continue
+            clean: dict[str, Any] = {"tls_id": tls_id, "action_type": action_type}
+            if action_type == "phase_select":
+                if raw.get("phase_id") is None:
+                    continue
+                try:
+                    clean["phase_id"] = int(raw.get("phase_id"))
+                except Exception:  # noqa: BLE001
+                    continue
+                try:
+                    clean["duration_s"] = int(float(raw.get("duration_s", 0)))
+                except Exception:  # noqa: BLE001
+                    clean["duration_s"] = 0
+            else:
+                try:
+                    clean["extend_s"] = float(raw.get("extend_s", 0))
+                except Exception:  # noqa: BLE001
+                    clean["extend_s"] = 0.0
+            out_actions.append(clean)
+        return {"actions": out_actions}
+
+    @staticmethod
+    def _build_prompt(state: dict[str, Any], *, allowed_tls_ids: list[str]) -> str:
+        tls = state.get("tls") or {}
+        allowed = [str(x) for x in allowed_tls_ids if str(x).strip()]
+        lines = [
+            "Return JSON: {\"actions\": [{\"tls_id\":...,\"action_type\":\"phase_select\",\"phase_id\":int,\"duration_s\":int}]}",
+            f"Only use tls_id from this list: {json.dumps(allowed, ensure_ascii=False)}",
+            "State:",
+        ]
+        for tls_id, info in tls.items():
+            lines.append(f"- {tls_id}: phase={info.get('phase')} avg_saturation={info.get('avg_saturation'):.4f} "
+                         f"avg_queue_m={info.get('avg_queue_m'):.2f} avg_delay_s={info.get('avg_delay_s'):.2f}")
+        return "\n".join(lines)

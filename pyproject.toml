@@ -7,6 +7,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastmcp",
     "loguru",
+    "pyyaml",
     "requests",
     "traci",
 ]

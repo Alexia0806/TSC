@@ -24,6 +24,10 @@ CONTAINER_PORT="${CONTAINER_PORT:-8013}"
 RUN_ARGS="${RUN_ARGS:-}"
 HOST_OS="$(uname -s)"
 
+HOST_DATA_DIR="${SUMO_CLIENT_DATA_DIR:-${ROOT_DIR}/.sumo-data}"
+HOST_SCENARIOS_DIR="${SUMO_SCENARIOS_DIR:-${ROOT_DIR}/sumo-scenarios-main}"
+SCENARIOS_READONLY="${SCENARIOS_READONLY:-0}"
+
 if [[ "${HOST_OS}" == "Darwin" ]]; then
   if [[ "${RUN}" == "1" && "${MACOS_XQUARTZ_CHECK:-1}" == "1" ]]; then
     if open -Ra XQuartz >/dev/null 2>&1; then
@@ -101,6 +105,18 @@ if [[ -n "${SAVE_TAR}" ]]; then
 fi
 
 if [[ "${RUN}" == "1" ]]; then
+  mkdir -p "${HOST_DATA_DIR}/config" "${HOST_DATA_DIR}/runs" "${HOST_DATA_DIR}/logs"
+  if [[ "${RUN_ARGS}" != *":/srv/sumo-data"* ]]; then
+    RUN_ARGS+=" -v ${HOST_DATA_DIR}:/srv/sumo-data"
+  fi
+  if [[ -d "${HOST_SCENARIOS_DIR}" && "${RUN_ARGS}" != *":/srv/client/sumo-scenarios-main"* ]]; then
+    scenario_mount="${HOST_SCENARIOS_DIR}:/srv/client/sumo-scenarios-main"
+    if [[ "${SCENARIOS_READONLY}" == "1" ]]; then
+      scenario_mount="${scenario_mount}:ro"
+    fi
+    RUN_ARGS+=" -v ${scenario_mount}"
+  fi
+
   existing="$(docker ps -a --filter "name=^/${CONTAINER_NAME}$" --format '{{.Names}}')"
   if [[ -n "${existing}" && "${STOP_EXISTING}" == "1" ]]; then
     echo "[publish] removing existing container ${CONTAINER_NAME}"
