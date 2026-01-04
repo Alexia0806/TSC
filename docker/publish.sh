@@ -18,6 +18,7 @@ RUN="${RUN:-1}"
 DETACH="${DETACH:-1}"
 AUTO_REMOVE="${AUTO_REMOVE:-0}"
 STOP_EXISTING="${STOP_EXISTING:-1}"
+FORCE_LOAD="${FORCE_LOAD:-0}"
 CONTAINER_NAME="${CONTAINER_NAME:-multi-llm-compare}"
 PORT="${PORT:-8014}"
 CONTAINER_PORT="${CONTAINER_PORT:-8013}"
@@ -94,18 +95,41 @@ if [[ "${HOST_OS}" == "Darwin" ]]; then
   fi
 fi
 
-if [[ ! -f "${BUILDER_TAR}" ]]; then
-  echo "[publish] missing builder image tar: ${BUILDER_TAR}" >&2
-  exit 1
-fi
-if [[ ! -f "${BASE_TAR}" ]]; then
-  echo "[publish] missing base image tar: ${BASE_TAR}" >&2
-  exit 1
+need_load_builder="1"
+need_load_base="1"
+if [[ "${FORCE_LOAD}" != "1" ]]; then
+  if docker image inspect "${BUILDER_IMAGE}" >/dev/null 2>&1; then
+    need_load_builder="0"
+  fi
+  if docker image inspect "${BASE_IMAGE}" >/dev/null 2>&1; then
+    need_load_base="0"
+  fi
 fi
 
-echo "[publish] loading base images"
-docker load -i "${BUILDER_TAR}"
-docker load -i "${BASE_TAR}"
+if [[ "${need_load_builder}" == "0" && "${need_load_base}" == "0" ]]; then
+  echo "[publish] base images already loaded; skipping docker load"
+else
+  if [[ "${need_load_builder}" == "1" ]]; then
+    if [[ ! -f "${BUILDER_TAR}" ]]; then
+      echo "[publish] missing builder image tar: ${BUILDER_TAR}" >&2
+      exit 1
+    fi
+  fi
+  if [[ "${need_load_base}" == "1" ]]; then
+    if [[ ! -f "${BASE_TAR}" ]]; then
+      echo "[publish] missing base image tar: ${BASE_TAR}" >&2
+      exit 1
+    fi
+  fi
+
+  echo "[publish] loading base images"
+  if [[ "${need_load_builder}" == "1" ]]; then
+    docker load -i "${BUILDER_TAR}"
+  fi
+  if [[ "${need_load_base}" == "1" ]]; then
+    docker load -i "${BASE_TAR}"
+  fi
+fi
 
 echo "[publish] building ${IMAGE_NAME}:${IMAGE_TAG}"
 docker build \
@@ -195,7 +219,7 @@ p = Path(sys.argv[1])
 data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
 for s in data.get("scenarios") or []:
     tls = s.get("tls_targets") or []
-    if len(tls) != 3:
+    if len(tls) == 0:
         print("1")
         break
 else:

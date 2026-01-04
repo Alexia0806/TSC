@@ -216,19 +216,28 @@ def run_benchmark(
         if not scenario.tls_targets:
             continue
         sumocfg_path = (scenarios_root / scenario.sumocfg).resolve()
-        net_path = resolve_net_path(sumocfg_path)
-        tls_locations = collect_tls_locations(net_path, scenario.tls_targets)
-        missing_tls = [tls_id for tls_id, entries in tls_locations.items() if not entries]
-        if missing_tls:
-            logger.warning("scenario {} missing tls junctions in {}: {}", scenario.id, net_path, missing_tls)
+        try:
+            net_path = resolve_net_path(sumocfg_path)
+            tls_locations = collect_tls_locations(net_path, scenario.tls_targets)
+            missing_tls = [tls_id for tls_id, entries in tls_locations.items() if not entries]
+            if missing_tls:
+                logger.warning("scenario {} missing tls junctions in {}: {}", scenario.id, net_path, missing_tls)
+            error: str | None = None
+        except Exception as exc:  # noqa: BLE001
+            net_path = Path("")
+            tls_locations = {str(tls_id): [] for tls_id in scenario.tls_targets}
+            missing_tls = list(scenario.tls_targets)
+            error = f"{type(exc).__name__}: {exc}"
+            logger.warning("scenario {} failed to parse net for tls_locations: {}", scenario.id, error)
         tls_location_payload.append(
             {
                 "scenario_id": scenario.id,
                 "sumocfg": scenario.sumocfg,
-                "net_path": str(net_path),
+                "net_path": str(net_path) if str(net_path) else "",
                 "tls_targets": list(scenario.tls_targets),
                 "tls_locations": tls_locations,
                 **({"missing_tls": missing_tls} if missing_tls else {}),
+                **({"error": error} if error else {}),
             }
         )
     if tls_location_payload:

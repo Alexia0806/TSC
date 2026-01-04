@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import json
 from pathlib import Path
 from typing import Any, Iterable
@@ -45,7 +46,11 @@ def _junction_id_from_via(via: str | None) -> str | None:
 
 
 def collect_tls_locations(net_path: Path, tls_ids: Iterable[str]) -> dict[str, list[dict[str, Any]]]:
-    tree = ET.parse(net_path)
+    if str(net_path).endswith(".gz"):
+        with gzip.open(net_path, "rb") as f:
+            tree = ET.parse(f)
+    else:
+        tree = ET.parse(net_path)
     root = tree.getroot()
 
     junctions: dict[str, dict[str, Any]] = {}
