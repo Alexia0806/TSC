@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-01-04 15:08:28 by Eclipse SUMO GUI Version 1.24.0
+<!-- generated on 2026-01-04 17:43:11 by Eclipse SUMO sumo Version 1.24.0
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -25,7 +25,7 @@
     </report>
 
     <traci_server>
-        <remote-port value="44373"/>
+        <remote-port value="36653"/>
     </traci_server>
 
     <random_number>
@@ -41,91 +41,110 @@
 -->
 
 <detector xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/det_e1_file.xsd">
-    <interval begin="0.00" end="1800.00" id="0.127_2.73_6_1__l0" nVehContrib="11" flow="22.00" occupancy="0.34" speed="9.71" harmonicMeanSpeed="9.00" length="4.95" nVehEntered="11"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.73_6_1__l1" nVehContrib="121" flow="242.00" occupancy="55.85" speed="7.32" harmonicMeanSpeed="0.65" length="4.82" nVehEntered="122"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.73_4_1__l0" nVehContrib="133" flow="266.00" occupancy="22.59" speed="7.24" harmonicMeanSpeed="1.73" length="4.84" nVehEntered="134"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.73_2_1__l0" nVehContrib="25" flow="50.00" occupancy="0.68" speed="11.39" harmonicMeanSpeed="9.97" length="4.84" nVehEntered="25"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.73_2_1__l1" nVehContrib="100" flow="200.00" occupancy="10.42" speed="5.88" harmonicMeanSpeed="2.58" length="4.87" nVehEntered="100"/>
-    <interval begin="0.00" end="1800.00" id="2.19_2.20_8_1__l0" nVehContrib="14" flow="28.00" occupancy="0.28" speed="13.27" harmonicMeanSpeed="13.03" length="4.75" nVehEntered="14"/>
-    <interval begin="0.00" end="1800.00" id="2.19_2.20_8_1__l1" nVehContrib="55" flow="110.00" occupancy="1.24" speed="12.35" harmonicMeanSpeed="11.91" length="4.81" nVehEntered="57"/>
-    <interval begin="0.00" end="1800.00" id="2.19_2.20_8_1__l2" nVehContrib="61" flow="122.00" occupancy="1.39" speed="12.60" harmonicMeanSpeed="11.87" length="4.82" nVehEntered="62"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.19_6_1__l0" nVehContrib="56" flow="112.00" occupancy="11.81" speed="9.45" harmonicMeanSpeed="1.82" length="4.78" nVehEntered="57"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.19_6_1__l1" nVehContrib="30" flow="60.00" occupancy="73.19" speed="8.72" harmonicMeanSpeed="0.14" length="4.88" nVehEntered="32"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.19_6_1__l2" nVehContrib="32" flow="64.00" occupancy="72.18" speed="7.59" harmonicMeanSpeed="0.15" length="4.81" nVehEntered="34"/>
-    <interval begin="0.00" end="1800.00" id="2.19_0.127_2_1__l0" nVehContrib="3" flow="6.00" occupancy="0.06" speed="13.24" harmonicMeanSpeed="13.20" length="4.67" nVehEntered="3"/>
-    <interval begin="0.00" end="1800.00" id="2.19_0.127_2_1__l1" nVehContrib="34" flow="68.00" occupancy="0.75" speed="12.29" harmonicMeanSpeed="12.14" length="4.84" nVehEntered="34"/>
-    <interval begin="0.00" end="1800.00" id="2.19_0.127_8_1__l0" nVehContrib="132" flow="264.00" occupancy="2.84" speed="12.79" harmonicMeanSpeed="12.68" length="4.92" nVehEntered="132"/>
-    <interval begin="0.00" end="1800.00" id="2.20_2.19_4_1__l0" nVehContrib="5" flow="10.00" occupancy="0.11" speed="12.96" harmonicMeanSpeed="12.96" length="5.00" nVehEntered="5"/>
-    <interval begin="0.00" end="1800.00" id="2.20_2.19_4_1__l1" nVehContrib="3" flow="6.00" occupancy="0.06" speed="13.16" harmonicMeanSpeed="13.16" length="4.83" nVehEntered="3"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.20_2_1__l0" nVehContrib="8" flow="16.00" occupancy="0.19" speed="12.02" harmonicMeanSpeed="11.81" length="4.94" nVehEntered="8"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.20_2_1__l1" nVehContrib="2" flow="4.00" occupancy="0.04" speed="12.31" harmonicMeanSpeed="12.23" length="4.75" nVehEntered="2"/>
-    <interval begin="0.00" end="1800.00" id="2.20_2.21_8_1__l0" nVehContrib="70" flow="140.00" occupancy="1.56" speed="12.12" harmonicMeanSpeed="11.99" length="4.79" nVehEntered="70"/>
-    <interval begin="0.00" end="1800.00" id="2.20_2.21_8_1__l1" nVehContrib="58" flow="116.00" occupancy="1.25" speed="12.79" harmonicMeanSpeed="12.56" length="4.81" nVehEntered="60"/>
-    <interval begin="0.00" end="1800.00" id="2.20_2.21_8_1__l2" nVehContrib="21" flow="42.00" occupancy="0.51" speed="12.93" harmonicMeanSpeed="11.20" length="4.88" nVehEntered="21"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.20_6_1__l0" nVehContrib="11" flow="22.00" occupancy="6.85" speed="3.50" harmonicMeanSpeed="0.44" length="4.91" nVehEntered="11"/>
-    <interval begin="0.00" end="1800.00" id="2.9_2.20_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
-    <interval begin="0.00" end="1800.00" id="2.9_2.10_8_1__l0" nVehContrib="106" flow="212.00" occupancy="2.87" speed="11.92" harmonicMeanSpeed="11.43" length="5.33" nVehEntered="106"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.9_6_1__l0" nVehContrib="6" flow="12.00" occupancy="0.13" speed="12.79" harmonicMeanSpeed="12.55" length="4.92" nVehEntered="6"/>
-    <interval begin="0.00" end="1800.00" id="2.8_2.9_8_2__l0" nVehContrib="100" flow="200.00" occupancy="7.21" speed="10.79" harmonicMeanSpeed="3.80" length="5.35" nVehEntered="100"/>
-    <interval begin="0.00" end="1800.00" id="2.6_2.10_6_1__l0" nVehContrib="333" flow="666.00" occupancy="12.47" speed="7.25" harmonicMeanSpeed="7.21" length="4.86" nVehEntered="333"/>
-    <interval begin="0.00" end="1800.00" id="2.6_2.10_6_1__l1" nVehContrib="456" flow="912.00" occupancy="20.62" speed="7.23" harmonicMeanSpeed="5.99" length="4.83" nVehEntered="457"/>
-    <interval begin="0.00" end="1800.00" id="2.6_2.10_6_1__l2" nVehContrib="138" flow="276.00" occupancy="5.11" speed="7.31" harmonicMeanSpeed="7.28" length="4.85" nVehEntered="138"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.10_8_1__l0" nVehContrib="110" flow="220.00" occupancy="9.43" speed="8.74" harmonicMeanSpeed="3.16" length="4.81" nVehEntered="110"/>
-    <interval begin="0.00" end="1800.00" id="2.10_2.6_6_1__l0" nVehContrib="252" flow="504.00" occupancy="6.06" speed="11.59" harmonicMeanSpeed="11.37" length="4.86" nVehEntered="257"/>
-    <interval begin="0.00" end="1800.00" id="2.10_2.6_6_1__l1" nVehContrib="187" flow="374.00" occupancy="4.21" speed="12.70" harmonicMeanSpeed="12.14" length="4.84" nVehEntered="195"/>
-    <interval begin="0.00" end="1800.00" id="2.10_2.6_6_1__l2" nVehContrib="33" flow="66.00" occupancy="1.02" speed="11.59" harmonicMeanSpeed="8.86" length="4.86" nVehEntered="33"/>
-    <interval begin="0.00" end="1800.00" id="2.10_2.21_6_1__l0" nVehContrib="175" flow="350.00" occupancy="4.03" speed="12.29" harmonicMeanSpeed="11.97" length="4.92" nVehEntered="177"/>
-    <interval begin="0.00" end="1800.00" id="2.10_2.21_6_1__l1" nVehContrib="273" flow="546.00" occupancy="19.04" speed="10.83" harmonicMeanSpeed="3.85" length="4.82" nVehEntered="273"/>
-    <interval begin="0.00" end="1800.00" id="2.10_2.21_6_1__l2" nVehContrib="137" flow="274.00" occupancy="2.87" speed="12.93" harmonicMeanSpeed="12.84" length="4.84" nVehEntered="137"/>
-    <interval begin="0.00" end="1800.00" id="2.10_0.127_8_1__l0" nVehContrib="194" flow="388.00" occupancy="4.15" speed="13.30" harmonicMeanSpeed="13.18" length="5.08" nVehEntered="194"/>
-    <interval begin="0.00" end="1800.00" id="2.21_2.10_6_1__l0" nVehContrib="202" flow="404.00" occupancy="4.65" speed="12.14" harmonicMeanSpeed="11.77" length="4.88" nVehEntered="202"/>
-    <interval begin="0.00" end="1800.00" id="2.21_2.10_6_1__l1" nVehContrib="204" flow="408.00" occupancy="5.23" speed="11.36" harmonicMeanSpeed="10.48" length="4.83" nVehEntered="204"/>
-    <interval begin="0.00" end="1800.00" id="2.21_2.10_6_1__l2" nVehContrib="25" flow="50.00" occupancy="0.55" speed="13.15" harmonicMeanSpeed="12.64" length="4.92" nVehEntered="27"/>
-    <interval begin="0.00" end="1800.00" id="2.21_2.35_8_1__l0" nVehContrib="276" flow="552.00" occupancy="6.64" speed="11.54" harmonicMeanSpeed="11.24" length="4.87" nVehEntered="276"/>
-    <interval begin="0.00" end="1800.00" id="2.21_2.35_8_1__l1" nVehContrib="231" flow="462.00" occupancy="21.69" speed="9.08" harmonicMeanSpeed="3.00" length="4.83" nVehEntered="234"/>
-    <interval begin="0.00" end="1800.00" id="2.21_2.35_8_1__l2" nVehContrib="153" flow="306.00" occupancy="3.50" speed="12.37" harmonicMeanSpeed="11.75" length="4.83" nVehEntered="154"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.38_8_1__l0" nVehContrib="222" flow="444.00" occupancy="4.70" speed="12.99" harmonicMeanSpeed="12.86" length="4.86" nVehEntered="225"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.38_8_1__l1" nVehContrib="48" flow="96.00" occupancy="1.05" speed="13.49" harmonicMeanSpeed="12.26" length="4.81" nVehEntered="48"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.38_8_1__l2" nVehContrib="51" flow="102.00" occupancy="0.99" speed="14.09" harmonicMeanSpeed="13.96" length="4.89" nVehEntered="51"/>
-    <interval begin="0.00" end="1800.00" id="2.35_1.9_2_1__l0" nVehContrib="43" flow="86.00" occupancy="1.61" speed="10.99" harmonicMeanSpeed="10.72" length="7.70" nVehEntered="43"/>
-    <interval begin="0.00" end="1800.00" id="2.35_1.9_2_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.21_6_1__l0" nVehContrib="142" flow="284.00" occupancy="44.17" speed="9.68" harmonicMeanSpeed="0.89" length="4.85" nVehEntered="144"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.21_6_1__l1" nVehContrib="158" flow="316.00" occupancy="41.79" speed="10.28" harmonicMeanSpeed="1.07" length="4.83" nVehEntered="168"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.21_6_1__l2" nVehContrib="103" flow="206.00" occupancy="30.74" speed="9.31" harmonicMeanSpeed="0.94" length="4.91" nVehEntered="105"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.34_4_1__l0" nVehContrib="288" flow="576.00" occupancy="7.10" speed="12.42" harmonicMeanSpeed="12.00" length="5.27" nVehEntered="298"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.34_4_1__l1" nVehContrib="273" flow="546.00" occupancy="7.14" speed="11.67" harmonicMeanSpeed="10.69" length="5.01" nVehEntered="278"/>
-    <interval begin="0.00" end="1800.00" id="2.35_2.34_4_1__l2" nVehContrib="69" flow="138.00" occupancy="1.54" speed="13.18" harmonicMeanSpeed="12.95" length="4.84" nVehEntered="75"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.33_2_1__l0" nVehContrib="108" flow="216.00" occupancy="77.67" speed="5.78" harmonicMeanSpeed="0.40" length="4.96" nVehEntered="109"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.33_2_1__l1" nVehContrib="40" flow="80.00" occupancy="7.11" speed="8.84" harmonicMeanSpeed="1.52" length="4.91" nVehEntered="40"/>
-    <interval begin="0.00" end="1800.00" id="2.33_0.127_6_1__l0" nVehContrib="117" flow="234.00" occupancy="3.33" speed="10.27" harmonicMeanSpeed="9.44" length="4.83" nVehEntered="117"/>
-    <interval begin="0.00" end="1800.00" id="2.33_2.34_8_4__l0" nVehContrib="84" flow="168.00" occupancy="2.74" speed="12.19" harmonicMeanSpeed="11.70" length="6.26" nVehEntered="84"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.33_6_1__l0" nVehContrib="71" flow="142.00" occupancy="71.04" speed="4.88" harmonicMeanSpeed="0.29" length="4.96" nVehEntered="74"/>
-    <interval begin="0.00" end="1800.00" id="2.33_0.127_2_1__l0" nVehContrib="42" flow="84.00" occupancy="1.02" speed="12.18" harmonicMeanSpeed="12.04" length="5.25" nVehEntered="42"/>
-    <interval begin="0.00" end="1800.00" id="2.33_2.32_4_1__l0" nVehContrib="430" flow="860.00" occupancy="25.56" speed="9.69" harmonicMeanSpeed="5.09" length="5.20" nVehEntered="434"/>
-    <interval begin="0.00" end="1800.00" id="2.33_2.32_4_1__l1" nVehContrib="206" flow="412.00" occupancy="47.29" speed="9.10" harmonicMeanSpeed="1.58" length="4.83" nVehEntered="208"/>
-    <interval begin="0.00" end="1800.00" id="2.31_2.32_8_1__l0" nVehContrib="53" flow="106.00" occupancy="1.11" speed="13.26" harmonicMeanSpeed="13.14" length="4.77" nVehEntered="56"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.31_1_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.31_2_1__l0" nVehContrib="114" flow="228.00" occupancy="3.37" speed="13.25" harmonicMeanSpeed="13.09" length="4.79" nVehEntered="115"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.31_6_1__l0" nVehContrib="42" flow="84.00" occupancy="2.22" speed="11.02" harmonicMeanSpeed="5.01" length="4.82" nVehEntered="42"/>
-    <interval begin="0.00" end="1800.00" id="2.82_2.31_6_1__l0" nVehContrib="100" flow="200.00" occupancy="69.32" speed="5.23" harmonicMeanSpeed="0.44" length="5.08" nVehEntered="101"/>
-    <interval begin="0.00" end="1800.00" id="2.31_2.30_4_1__l0" nVehContrib="32" flow="64.00" occupancy="2.21" speed="10.76" harmonicMeanSpeed="4.30" length="6.61" nVehEntered="32"/>
-    <interval begin="0.00" end="1800.00" id="2.31_2.30_4_1__l1" nVehContrib="98" flow="196.00" occupancy="19.23" speed="11.70" harmonicMeanSpeed="1.30" length="4.96" nVehEntered="109"/>
-    <interval begin="0.00" end="1800.00" id="2.31_2.30_4_1__l2" nVehContrib="164" flow="328.00" occupancy="5.29" speed="10.60" harmonicMeanSpeed="8.89" length="4.84" nVehEntered="169"/>
-    <interval begin="0.00" end="1800.00" id="2.31_2.30_4_1__l3" nVehContrib="28" flow="56.00" occupancy="1.27" speed="7.68" harmonicMeanSpeed="6.79" length="4.79" nVehEntered="39"/>
-    <interval begin="0.00" end="1800.00" id="2.30_0.127_6_1__l0" nVehContrib="151" flow="302.00" occupancy="3.38" speed="12.27" harmonicMeanSpeed="12.13" length="4.84" nVehEntered="152"/>
-    <interval begin="0.00" end="1800.00" id="2.30_0.127_6_1__l1" nVehContrib="115" flow="230.00" occupancy="2.47" speed="12.86" harmonicMeanSpeed="12.63" length="4.87" nVehEntered="115"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.30_2_1__l0" nVehContrib="80" flow="160.00" occupancy="74.96" speed="8.90" harmonicMeanSpeed="0.36" length="4.88" nVehEntered="83"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.30_2_1__l1" nVehContrib="58" flow="116.00" occupancy="74.34" speed="7.19" harmonicMeanSpeed="0.26" length="5.06" nVehEntered="59"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.30_6_1__l0" nVehContrib="120" flow="240.00" occupancy="82.34" speed="8.23" harmonicMeanSpeed="0.49" length="4.88" nVehEntered="121"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.30_6_1__l1" nVehContrib="73" flow="146.00" occupancy="85.86" speed="7.76" harmonicMeanSpeed="0.29" length="4.79" nVehEntered="77"/>
-    <interval begin="0.00" end="1800.00" id="2.30_2.29_4_1__l0" nVehContrib="53" flow="106.00" occupancy="1.18" speed="12.70" harmonicMeanSpeed="12.60" length="5.08" nVehEntered="53"/>
-    <interval begin="0.00" end="1800.00" id="2.30_2.31_8_1__l0" nVehContrib="51" flow="102.00" occupancy="1.72" speed="12.23" harmonicMeanSpeed="10.65" length="6.49" nVehEntered="51"/>
-    <interval begin="0.00" end="1800.00" id="2.31_2.82_2_1__l0" nVehContrib="60" flow="120.00" occupancy="6.09" speed="8.89" harmonicMeanSpeed="2.75" length="5.34" nVehEntered="60"/>
-    <interval begin="0.00" end="1800.00" id="2.19_2.82_4_1__l0" nVehContrib="33" flow="66.00" occupancy="3.83" speed="5.07" harmonicMeanSpeed="3.19" length="5.27" nVehEntered="33"/>
-    <interval begin="0.00" end="1800.00" id="2.82_2.18_2_2__l0" nVehContrib="105" flow="210.00" occupancy="2.64" speed="11.66" harmonicMeanSpeed="11.54" length="5.25" nVehEntered="105"/>
-    <interval begin="0.00" end="1800.00" id="0.127_2.82_8_1__l0" nVehContrib="171" flow="342.00" occupancy="28.40" speed="7.16" harmonicMeanSpeed="1.66" length="5.16" nVehEntered="172"/>
-    <interval begin="0.00" end="1800.00" id="2.19_2.32_6_1__l0" nVehContrib="17" flow="34.00" occupancy="0.37" speed="12.29" harmonicMeanSpeed="12.16" length="4.76" nVehEntered="17"/>
-    <interval begin="0.00" end="1800.00" id="2.82_2.19_8_1__l0" nVehContrib="66" flow="132.00" occupancy="1.51" speed="12.46" harmonicMeanSpeed="12.23" length="5.03" nVehEntered="66"/>
-    <interval begin="0.00" end="1800.00" id="2.19_2.18_4_1__l0" nVehContrib="31" flow="62.00" occupancy="0.67" speed="13.21" harmonicMeanSpeed="12.52" length="4.87" nVehEntered="31"/>
-    <interval begin="0.00" end="1800.00" id="2.19_2.18_4_1__l1" nVehContrib="23" flow="46.00" occupancy="0.49" speed="13.06" harmonicMeanSpeed="12.99" length="4.87" nVehEntered="24"/>
-    <interval begin="0.00" end="1800.00" id="2.19_2.18_4_1__l2" nVehContrib="23" flow="46.00" occupancy="0.48" speed="12.85" harmonicMeanSpeed="12.75
+    <interval begin="0.00" end="100.00" id="0.127_2.73_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.73_6_1__l1" nVehContrib="11" flow="396.00" occupancy="44.12" speed="8.45" harmonicMeanSpeed="1.24" length="4.82" nVehEntered="11"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.73_4_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.73_2_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.73_2_1__l1" nVehContrib="2" flow="72.00" occupancy="0.87" speed="10.97" harmonicMeanSpeed="10.97" length="4.75" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.19_2.20_8_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.19_2.20_8_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.19_2.20_8_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.19_6_1__l0" nVehContrib="4" flow="144.00" occupancy="1.35" speed="14.23" harmonicMeanSpeed="14.12" length="4.75" nVehEntered="4"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.19_6_1__l1" nVehContrib="1" flow="36.00" occupancy="0.40" speed="11.35" harmonicMeanSpeed="11.35" length="4.50" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.19_6_1__l2" nVehContrib="1" flow="36.00" occupancy="0.29" speed="15.33" harmonicMeanSpeed="15.33" length="4.50" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.19_0.127_2_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.19_0.127_2_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.19_0.127_8_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.20_2.19_4_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.20_2.19_4_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.20_2_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.20_2_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.20_2.21_8_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.20_2.21_8_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.20_2.21_8_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.20_6_1__l0" nVehContrib="1" flow="36.00" occupancy="0.88" speed="5.65" harmonicMeanSpeed="5.65" length="5.00" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.9_2.20_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.9_2.10_8_1__l0" nVehContrib="1" flow="36.00" occupancy="0.34" speed="14.55" harmonicMeanSpeed="14.55" length="5.00" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.9_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.8_2.9_8_2__l0" nVehContrib="3" flow="108.00" occupancy="1.82" speed="12.48" harmonicMeanSpeed="12.26" length="7.17" nVehEntered="3"/>
+    <interval begin="0.00" end="100.00" id="2.6_2.10_6_1__l0" nVehContrib="21" flow="756.00" occupancy="13.89" speed="7.28" harmonicMeanSpeed="7.24" length="4.79" nVehEntered="21"/>
+    <interval begin="0.00" end="100.00" id="2.6_2.10_6_1__l1" nVehContrib="26" flow="936.00" occupancy="17.40" speed="7.28" harmonicMeanSpeed="7.25" length="4.85" nVehEntered="26"/>
+    <interval begin="0.00" end="100.00" id="2.6_2.10_6_1__l2" nVehContrib="5" flow="180.00" occupancy="3.49" speed="7.16" harmonicMeanSpeed="7.16" length="5.00" nVehEntered="5"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.10_8_1__l0" nVehContrib="1" flow="36.00" occupancy="0.36" speed="12.60" harmonicMeanSpeed="12.60" length="4.50" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.10_2.6_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.10_2.6_6_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.10_2.6_6_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.10_2.21_6_1__l0" nVehContrib="8" flow="288.00" occupancy="3.05" speed="12.67" harmonicMeanSpeed="12.62" length="4.81" nVehEntered="8"/>
+    <interval begin="0.00" end="100.00" id="2.10_2.21_6_1__l1" nVehContrib="7" flow="252.00" occupancy="2.59" speed="13.39" harmonicMeanSpeed="13.34" length="4.93" nVehEntered="7"/>
+    <interval begin="0.00" end="100.00" id="2.10_2.21_6_1__l2" nVehContrib="1" flow="36.00" occupancy="0.34" speed="14.88" harmonicMeanSpeed="14.88" length="5.00" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.10_0.127_8_1__l0" nVehContrib="4" flow="144.00" occupancy="1.26" speed="14.42" harmonicMeanSpeed="14.34" length="4.50" nVehEntered="4"/>
+    <interval begin="0.00" end="100.00" id="2.21_2.10_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.21_2.10_6_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.21_2.10_6_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.21_2.35_8_1__l0" nVehContrib="2" flow="72.00" occupancy="0.74" speed="12.93" harmonicMeanSpeed="12.91" length="4.75" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.21_2.35_8_1__l1" nVehContrib="2" flow="72.00" occupancy="0.67" speed="13.36" harmonicMeanSpeed="13.36" length="4.50" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.21_2.35_8_1__l2" nVehContrib="2" flow="72.00" occupancy="0.73" speed="13.76" harmonicMeanSpeed="13.75" length="5.00" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.38_8_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.38_8_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.38_8_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.35_1.9_2_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.35_1.9_2_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.21_6_1__l0" nVehContrib="1" flow="36.00" occupancy="0.84" speed="5.95" harmonicMeanSpeed="5.95" length="5.00" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.21_6_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.21_6_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.34_4_1__l0" nVehContrib="2" flow="72.00" occupancy="1.30" speed="13.02" harmonicMeanSpeed="13.01" length="8.50" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.34_4_1__l1" nVehContrib="3" flow="108.00" occupancy="2.19" speed="13.39" harmonicMeanSpeed="13.38" length="9.67" nVehEntered="3"/>
+    <interval begin="0.00" end="100.00" id="2.35_2.34_4_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.33_2_1__l0" nVehContrib="14" flow="504.00" occupancy="15.71" speed="6.69" harmonicMeanSpeed="4.61" length="5.29" nVehEntered="14"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.33_2_1__l1" nVehContrib="2" flow="72.00" occupancy="0.82" speed="12.34" harmonicMeanSpeed="12.19" length="5.00" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.33_0.127_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.33_2.34_8_4__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.33_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.33_0.127_2_1__l0" nVehContrib="2" flow="72.00" occupancy="0.78" speed="12.90" harmonicMeanSpeed="12.89" length="5.00" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.33_2.32_4_1__l0" nVehContrib="12" flow="432.00" occupancy="7.33" speed="9.46" harmonicMeanSpeed="9.32" length="5.42" nVehEntered="13"/>
+    <interval begin="0.00" end="100.00" id="2.33_2.32_4_1__l1" nVehContrib="2" flow="72.00" occupancy="1.52" speed="8.34" harmonicMeanSpeed="6.58" length="5.00" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.31_2.32_8_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.31_1_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.31_2_1__l0" nVehContrib="4" flow="144.00" occupancy="1.44" speed="13.72" harmonicMeanSpeed="13.57" length="4.88" nVehEntered="4"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.31_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.82_2.31_6_1__l0" nVehContrib="2" flow="72.00" occupancy="0.86" speed="11.64" harmonicMeanSpeed="11.60" length="5.00" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.31_2.30_4_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.31_2.30_4_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.31_2.30_4_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.31_2.30_4_1__l3" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.30_0.127_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.30_0.127_6_1__l1" nVehContrib="5" flow="180.00" occupancy="1.83" speed="13.41" harmonicMeanSpeed="13.35" length="4.90" nVehEntered="5"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.30_2_1__l0" nVehContrib="6" flow="216.00" occupancy="43.81" speed="10.35" harmonicMeanSpeed="9.97" length="4.58" nVehEntered="7"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.30_2_1__l1" nVehContrib="3" flow="108.00" occupancy="50.13" speed="8.81" harmonicMeanSpeed="7.83" length="7.17" nVehEntered="4"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.30_6_1__l0" nVehContrib="2" flow="72.00" occupancy="16.81" speed="14.12" harmonicMeanSpeed="14.11" length="5.00" nVehEntered="3"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.30_6_1__l1" nVehContrib="5" flow="180.00" occupancy="19.44" speed="9.03" harmonicMeanSpeed="7.93" length="4.80" nVehEntered="6"/>
+    <interval begin="0.00" end="100.00" id="2.30_2.29_4_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.30_2.31_8_1__l0" nVehContrib="4" flow="144.00" occupancy="2.52" speed="13.22" harmonicMeanSpeed="13.21" length="8.25" nVehEntered="4"/>
+    <interval begin="0.00" end="100.00" id="2.31_2.82_2_1__l0" nVehContrib="1" flow="36.00" occupancy="0.44" speed="11.40" harmonicMeanSpeed="11.40" length="5.00" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.19_2.82_4_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.82_2.18_2_2__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.82_8_1__l0" nVehContrib="2" flow="72.00" occupancy="33.95" speed="7.55" harmonicMeanSpeed="6.52" length="8.50" nVehEntered="3"/>
+    <interval begin="0.00" end="100.00" id="2.19_2.32_6_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.82_2.19_8_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.19_2.18_4_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.19_2.18_4_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.19_2.18_4_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.82_2.18_2_1__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.18_2.82_6_1__l0" nVehContrib="2" flow="72.00" occupancy="1.68" speed="8.81" harmonicMeanSpeed="5.94" length="5.00" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.18_2.82_6_1__l1" nVehContrib="1" flow="36.00" occupancy="0.45" speed="13.03" harmonicMeanSpeed="13.03" length="5.00" nVehEntered="2"/>
+    <interval begin="0.00" end="100.00" id="2.18_2.19_8_1__l0" nVehContrib="3" flow="108.00" occupancy="1.08" speed="13.23" harmonicMeanSpeed="12.97" length="4.67" nVehEntered="3"/>
+    <interval begin="0.00" end="100.00" id="2.18_2.19_8_1__l1" nVehContrib="1" flow="36.00" occupancy="0.36" speed="12.51" harmonicMeanSpeed="12.51" length="4.50" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.18_2.19_8_1__l2" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.18_6_1__l0" nVehContrib="1" flow="36.00" occupancy="0.43" speed="11.75" harmonicMeanSpeed="11.75" length="5.00" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="0.127_2.18_6_1__l1" nVehContrib="1" flow="36.00" occupancy="0.35" speed="12.99" harmonicMeanSpeed="12.99" length="4.50" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.17_2.18_8_1__l0" nVehContrib="12" flow="432.00" occupancy="4.67" speed="12.43" harmonicMeanSpeed="12.22" length="4.75" nVehEntered="12"/>
+    <interval begin="0.00" end="100.00" id="2.17_2.18_8_1__l1" nVehContrib="11" flow="396.00" occupancy="3.97" speed="13.21" harmonicMeanSpeed="13.12" length="4.73" nVehEntered="11"/>
+    <interval begin="0.00" end="100.00" id="2.17_2.18_8_1__l2" nVehContrib="8" flow="288.00" occupancy="2.94" speed="13.63" harmonicMeanSpeed="13.59" length="5.00" nVehEntered="8"/>
+    <interval begin="0.00" end="100.00" id="2.18_2.17_4_2__l0" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.18_2.17_4_2__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+    <interval begin="0.00" end="100.00" id="2.18_2.17_4_2__l2" nVehContrib="1" flow="36.00" occupancy="0.30" speed="15.19" harmonicMeanSpeed="15.19" length="4.50" nVehEntered="1"/>
+    <interval begin="0.00" end="100.00" id="2.32_2.31_4_1__l0" nVehContrib="5" flow="180.00" occupancy="2.58" speed="12.54" harmonicMeanSpeed="12.31" length="6.40" nVehEntered="5"/>
+    <interval begin="0.00" end="100.00" id="2.32_2.31_4_1__l1" nVehContrib="3" flow="108.00" occupancy="1.14" speed="12.23" harmonicMeanSpeed="12.23" length="4.67" nVehEntered="3"/>
+    <interval begin="0.00" end="100.00" id="2.30_0.127_2_1__l0" nVehContrib="3" flow="108.00" occupancy="1.10" speed="13.71" harmonicMeanSpeed="13.66" length="5.00" nVehEntered="3"/>
+    <interval begin="0.00" end="100.00" id="2.30_0.127_2_1__l1" nVehContrib="0" flow="0.00" occupancy="0.00" speed="-1.00" harmonicMeanSpeed="-1.00" length="-1.00" nVehEntered="0"/>
+</detector>

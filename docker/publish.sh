@@ -43,55 +43,83 @@ BENCHMARK_LOG_DIR="${BENCHMARK_LOG_DIR:-${HOST_DATA_DIR}/logs}"
 BENCHMARK_LOG_FILE="${BENCHMARK_LOG_FILE:-}"
 
 if [[ -z "${BENCHMARK_GUI}" ]]; then
-  if [[ "${HOST_OS}" == "Darwin" ]]; then
-    BENCHMARK_GUI="1"
-  else
-    BENCHMARK_GUI="0"
-  fi
+  # Default to headless to avoid common XQuartz/GLX errors on macOS.
+  # If you need SUMO GUI, run with: BENCHMARK_GUI=1 ./publish.sh
+  BENCHMARK_GUI="0"
 fi
 
 if [[ "${HOST_OS}" == "Darwin" ]]; then
-  if [[ "${RUN}" == "1" && "${MACOS_XQUARTZ_CHECK:-1}" == "1" ]]; then
-    if open -Ra XQuartz >/dev/null 2>&1; then
-      enable_iglx="$(defaults read org.xquartz.X11 enable_iglx 2>/dev/null || true)"
-      allow_insecure_glx="$(defaults read org.xquartz.X11 allow_insecure_glx 2>/dev/null || true)"
-      nolisten_tcp="$(defaults read org.xquartz.X11 nolisten_tcp 2>/dev/null || true)"
-      if [[ "${enable_iglx}" != "1" || "${allow_insecure_glx}" != "1" || "${nolisten_tcp}" == "1" ]]; then
-        echo "[publish] XQuartz not configured for Docker GUI. Run once: bash docker/setup_xquartz.sh" >&2
-      fi
-      if ! (pgrep -x XQuartz >/dev/null 2>&1 || pgrep -x X11.bin >/dev/null 2>&1 || pgrep -x Xquartz >/dev/null 2>&1); then
-        echo "[publish] XQuartz is not running. Start it: open -a XQuartz" >&2
-      fi
-    else
-      echo "[publish] XQuartz not found. Install it, then run: bash docker/setup_xquartz.sh" >&2
-    fi
-  fi
-  if [[ "${RUN_ARGS}" != *"DISPLAY="* ]]; then
-    RUN_ARGS+=" -e DISPLAY=host.docker.internal:0"
-  fi
   if [[ "${RUN_ARGS}" != *"SUMO_GUI="* ]]; then
     RUN_ARGS+=" -e SUMO_GUI=1"
   fi
-  if [[ "${RUN_ARGS}" != *"QT_X11_NO_MITSHM"* ]]; then
-    RUN_ARGS+=" -e QT_X11_NO_MITSHM=1"
+
+  GUI_BACKEND="${GUI_BACKEND:-${SUMO_GUI_BACKEND:-}}"
+  if [[ -z "${GUI_BACKEND}" ]]; then
+    if [[ "${BENCHMARK_GUI}" == "1" ]]; then
+      # On macOS, XQuartz+GLX is often unstable (花屏/GLXBadContext). Prefer VNC.
+      GUI_BACKEND="vnc"
+    else
+      GUI_BACKEND="xquartz"
+    fi
   fi
-  if [[ "${RUN_ARGS}" != *"LIBGL_ALWAYS_INDIRECT"* ]]; then
-    RUN_ARGS+=" -e LIBGL_ALWAYS_INDIRECT=1"
-  fi
-  if [[ "${RUN_ARGS}" != *"LIBGL_ALWAYS_SOFTWARE"* ]]; then
-    RUN_ARGS+=" -e LIBGL_ALWAYS_SOFTWARE=1"
-  fi
-  if [[ "${RUN_ARGS}" != *"LIBGL_DRI3_DISABLE"* ]]; then
-    RUN_ARGS+=" -e LIBGL_DRI3_DISABLE=1"
-  fi
-  if [[ "${RUN_ARGS}" != *"GALLIUM_DRIVER"* ]]; then
-    RUN_ARGS+=" -e GALLIUM_DRIVER=llvmpipe"
-  fi
-  if [[ "${RUN_ARGS}" != *"MESA_GL_VERSION_OVERRIDE"* ]]; then
-    RUN_ARGS+=" -e MESA_GL_VERSION_OVERRIDE=1.4"
-  fi
-  if [[ "${RUN_ARGS}" != *"MESA_GLSL_VERSION_OVERRIDE"* ]]; then
-    RUN_ARGS+=" -e MESA_GLSL_VERSION_OVERRIDE=110"
+
+  if [[ "${GUI_BACKEND}" == "xquartz" ]]; then
+    if [[ "${RUN}" == "1" && "${MACOS_XQUARTZ_CHECK:-1}" == "1" && "${BENCHMARK_GUI}" == "1" ]]; then
+      if open -Ra XQuartz >/dev/null 2>&1; then
+        enable_iglx="$(defaults read org.xquartz.X11 enable_iglx 2>/dev/null || true)"
+        allow_insecure_glx="$(defaults read org.xquartz.X11 allow_insecure_glx 2>/dev/null || true)"
+        nolisten_tcp="$(defaults read org.xquartz.X11 nolisten_tcp 2>/dev/null || true)"
+        if [[ "${enable_iglx}" != "1" || "${allow_insecure_glx}" != "1" || "${nolisten_tcp}" == "1" ]]; then
+          echo "[publish] XQuartz not configured for Docker GUI. Run once: bash docker/setup_xquartz.sh" >&2
+        fi
+        if ! (pgrep -x XQuartz >/dev/null 2>&1 || pgrep -x X11.bin >/dev/null 2>&1 || pgrep -x Xquartz >/dev/null 2>&1); then
+          echo "[publish] XQuartz is not running. Start it: open -a XQuartz" >&2
+        fi
+      else
+        echo "[publish] XQuartz not found. Install it, then run: bash docker/setup_xquartz.sh" >&2
+      fi
+    fi
+    if [[ "${RUN_ARGS}" != *"DISPLAY="* ]]; then
+      RUN_ARGS+=" -e DISPLAY=host.docker.internal:0"
+    fi
+    if [[ "${RUN_ARGS}" != *"QT_X11_NO_MITSHM"* ]]; then
+      RUN_ARGS+=" -e QT_X11_NO_MITSHM=1"
+    fi
+    if [[ "${RUN_ARGS}" != *"LIBGL_ALWAYS_INDIRECT"* ]]; then
+      RUN_ARGS+=" -e LIBGL_ALWAYS_INDIRECT=1"
+    fi
+    if [[ "${RUN_ARGS}" != *"LIBGL_ALWAYS_SOFTWARE"* ]]; then
+      RUN_ARGS+=" -e LIBGL_ALWAYS_SOFTWARE=1"
+    fi
+    if [[ "${RUN_ARGS}" != *"LIBGL_DRI3_DISABLE"* ]]; then
+      RUN_ARGS+=" -e LIBGL_DRI3_DISABLE=1"
+    fi
+    if [[ "${RUN_ARGS}" != *"GALLIUM_DRIVER"* ]]; then
+      RUN_ARGS+=" -e GALLIUM_DRIVER=llvmpipe"
+    fi
+    if [[ "${RUN_ARGS}" != *"MESA_GL_VERSION_OVERRIDE"* ]]; then
+      RUN_ARGS+=" -e MESA_GL_VERSION_OVERRIDE=1.4"
+    fi
+    if [[ "${RUN_ARGS}" != *"MESA_GLSL_VERSION_OVERRIDE"* ]]; then
+      RUN_ARGS+=" -e MESA_GLSL_VERSION_OVERRIDE=110"
+    fi
+  elif [[ "${GUI_BACKEND}" == "vnc" ]]; then
+    VNC_PORT="${VNC_PORT:-5901}"
+    VNC_RESOLUTION="${VNC_RESOLUTION:-1600x900}"
+    if [[ "${RUN_ARGS}" != *"SUMO_GUI_BACKEND="* ]]; then
+      RUN_ARGS+=" -e SUMO_GUI_BACKEND=vnc"
+    fi
+    if [[ "${RUN_ARGS}" != *"VNC_RESOLUTION="* ]]; then
+      RUN_ARGS+=" -e VNC_RESOLUTION=${VNC_RESOLUTION}"
+    fi
+    if [[ -n "${VNC_PASSWORD:-}" && "${RUN_ARGS}" != *"VNC_PASSWORD="* ]]; then
+      RUN_ARGS+=" -e VNC_PASSWORD=${VNC_PASSWORD}"
+    fi
+    if [[ "${RUN_ARGS}" != *":5900"* ]]; then
+      RUN_ARGS+=" -p 127.0.0.1:${VNC_PORT}:5900"
+    fi
+  else
+    echo "[publish] unknown GUI_BACKEND=${GUI_BACKEND} (expected: xquartz|vnc)" >&2
   fi
 fi
 
@@ -184,6 +212,10 @@ if [[ "${RUN}" == "1" ]]; then
     -p "${PORT}:${CONTAINER_PORT}" \
     ${RUN_ARGS} \
     "${IMAGE_NAME}:${IMAGE_TAG}"
+
+  if [[ "${HOST_OS}" == "Darwin" && "${GUI_BACKEND:-}" == "vnc" ]]; then
+    echo "[publish] VNC GUI: open vnc://127.0.0.1:${VNC_PORT:-5901} (macOS: Finder -> Go -> Connect to Server)"
+  fi
 
   if [[ "${AUTO_BENCHMARK}" == "1" ]]; then
     if [[ "${DETACH}" != "1" ]]; then

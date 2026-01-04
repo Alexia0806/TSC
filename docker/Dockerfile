@@ -39,6 +39,15 @@ ENV PYTHONPATH=${APP_HOME} \
     SUMO_CLIENT_BASE_DIR=/srv/sumo-data \
     SUMO_CLIENT_LOGS_DIR=/srv/sumo-data/logs
 
+RUN set -eux; \
+    apt-get update -o Acquire::Retries=5 && \
+    apt-get install -o Acquire::Retries=5 -y --no-install-recommends \
+        fluxbox \
+        x11-utils \
+        x11vnc \
+        xvfb && \
+    rm -rf /var/lib/apt/lists/*
+
 RUN mkdir -p /srv/sumo-data/logs /srv/sumo-data/runs /srv/sumo-data/config && \
     chown -R root:root /srv/sumo-data && \
     chmod 700 /srv/sumo-data/config
@@ -65,5 +74,6 @@ COPY docker/entrypoint.sh /usr/local/bin/sumo-center-entrypoint.sh
 RUN chmod +x /usr/local/bin/sumo-center-entrypoint.sh
 
 EXPOSE 8013
+EXPOSE 5900
 
 ENTRYPOINT ["/usr/local/bin/sumo-center-entrypoint.sh"]
