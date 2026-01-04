@@ -238,8 +238,8 @@ scenarios:
     split: "holdout"
     tls_targets: ["tls_001", "tls_017", "tls_103"]
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 ```

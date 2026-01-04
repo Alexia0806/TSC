@@ -5,8 +5,8 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 
@@ -15,8 +15,8 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 
@@ -25,8 +25,8 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 
@@ -35,8 +35,8 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 
@@ -45,8 +45,8 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 
@@ -55,8 +55,8 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 
@@ -65,8 +65,8 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 
@@ -75,8 +75,8 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
 
@@ -85,8 +85,7 @@ scenarios:
     split: "train"
     tls_targets: []
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 600
-    episode_seconds: 3600
+    warmup_seconds: 10
+    episode_seconds: 90
     decision_interval: 10
     metric_window_seconds: 60
-

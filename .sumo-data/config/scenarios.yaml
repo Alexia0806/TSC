@@ -8,8 +8,8 @@ scenarios:
   - '1154380626'
   - '1201668269'
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
@@ -21,8 +21,8 @@ scenarios:
   - '1154380626'
   - '1201668269'
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
@@ -34,8 +34,8 @@ scenarios:
   - '235'
   - '210'
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
@@ -47,8 +47,8 @@ scenarios:
   - '233'
   - '219'
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
@@ -60,8 +60,8 @@ scenarios:
   - cluster_101333380_1652675105_1704693841_2169462573_#17more
   - '220523277'
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
@@ -73,8 +73,8 @@ scenarios:
   - '10021874849'
   - '10030442889'
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
@@ -86,8 +86,8 @@ scenarios:
   - cluster_152662591_2525484945_2525484950_30263419_3921110414_3921110415_3970517482_3970517483_5672130253
   - cluster30320166_842199485
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
@@ -99,8 +99,8 @@ scenarios:
   - '262729431'
   - '264590206'
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
@@ -112,8 +112,8 @@ scenarios:
   - '4395839481'
   - '891707410'
   tls_others_policy: keep_sumo
-  warmup_seconds: 600
-  episode_seconds: 3600
+  warmup_seconds: 10
+  episode_seconds: 90
   decision_interval: 10
   metric_window_seconds: 60
   step_length: 1.0
