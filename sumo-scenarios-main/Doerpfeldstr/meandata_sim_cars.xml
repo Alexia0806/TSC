@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-01-04 11:33:49 by Eclipse SUMO GUI Version 1.24.0
+<!-- generated on 2026-01-04 17:43:39 by Eclipse SUMO sumo Version 1.24.0
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -26,7 +26,7 @@
     </report>
 
     <traci_server>
-        <remote-port value="33183"/>
+        <remote-port value="46397"/>
     </traci_server>
 
     <random_number>
@@ -42,10 +42,10 @@
 -->
 
 <meandata xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/meandata_file.xsd">
-    <interval begin="50300.00" end="54100.00" id="sim_cars">
-        <edge id="178028204#9" sampledSeconds="1138.87" traveltime="3.52" overlapTraveltime="4.45" density="49.13" laneDensity="24.57" occupancy="9.77" waitingTime="603.00" timeLoss="792.76" speed="2.49" speedRelative="0.30" departed="0" arrived="71" entered="266" left="195" laneChangedFrom="7" laneChangedTo="7"/>
-        <edge id="-178028204#9" sampledSeconds="8746.89" traveltime="23.25" overlapTraveltime="24.48" density="36.69" laneDensity="18.34" occupancy="8.80" waitingTime="2462.00" timeLoss="4350.96" speed="2.77" speedRelative="0.33" departed="15" arrived="12" entered="345" left="347" laneChangedFrom="193" laneChangedTo="193"/>
-        <edge id="-147053824#2" sampledSeconds="6559.15" traveltime="12.94" overlapTraveltime="13.62" density="17.17" laneDensity="8.58" occupancy="4.10" waitingTime="376.00" timeLoss="2862.60" speed="7.75" speedRelative="0.56" departed="0" arrived="21" entered="482" left="460" laneChangedFrom="5" laneChangedTo="5"/>
-        <edge id="147053824#2" sampledSeconds="1800.41" traveltime="10.36" overlapTraveltime="11.79" density="4.71" laneDensity="2.36" occupancy="1.06" waitingTime="192.00" timeLoss="380.17" speed="8.95" speedRelative="0.64" departed="7" arrived="2" entered="146" left="151" laneChangedFrom="19" laneChangedTo="19"/>
+    <interval begin="50300.00" end="50400.00" id="sim_cars">
+        <edge id="178028204#9" sampledSeconds="1.29" traveltime="0.73" overlapTraveltime="1.29" density="2.12" laneDensity="1.06" occupancy="0.29" waitingTime="0.00" timeLoss="0.10" speed="8.59" speedRelative="1.03" departed="0" arrived="0" entered="1" left="1" laneChangedFrom="0" laneChangedTo="0"/>
+        <edge id="-178028204#9" sampledSeconds="43.60" traveltime="9.41" overlapTraveltime="10.38" density="6.95" laneDensity="3.47" occupancy="1.59" waitingTime="0.00" timeLoss="10.51" speed="6.52" speedRelative="0.78" departed="0" arrived="0" entered="5" left="4" laneChangedFrom="0" laneChangedTo="0"/>
+        <edge id="-147053824#2" sampledSeconds="28.06" traveltime="8.02" overlapTraveltime="8.42" density="2.79" laneDensity="1.40" occupancy="0.66" waitingTime="0.00" timeLoss="1.35" speed="12.54" speedRelative="0.90" departed="0" arrived="0" entered="4" left="3" laneChangedFrom="0" laneChangedTo="0"/>
+        <edge id="147053824#2" sampledSeconds="15.92" traveltime="7.59" overlapTraveltime="7.96" density="1.58" laneDensity="0.79" occupancy="0.38" waitingTime="0.00" timeLoss="0.91" speed="13.26" speedRelative="0.95" departed="0" arrived="0" entered="2" left="2" laneChangedFrom="1" laneChangedTo="1"/>
     </interval>
 </meandata>

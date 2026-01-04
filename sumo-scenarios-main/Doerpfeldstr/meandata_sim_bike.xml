@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-01-04 11:33:49 by Eclipse SUMO GUI Version 1.24.0
+<!-- generated on 2026-01-04 17:43:39 by Eclipse SUMO sumo Version 1.24.0
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -26,7 +26,7 @@
     </report>
 
     <traci_server>
-        <remote-port value="33183"/>
+        <remote-port value="46397"/>
     </traci_server>
 
     <random_number>
@@ -42,10 +42,10 @@
 -->
 
 <meandata xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/meandata_file.xsd">
-    <interval begin="50300.00" end="54100.00" id="sim_bike">
-        <edge id="178028204#9" sampledSeconds="278.33" traveltime="3.48" overlapTraveltime="3.87" density="12.01" laneDensity="6.00" occupancy="0.87" waitingTime="134.00" timeLoss="179.37" speed="1.99" speedRelative="0.24" departed="0" arrived="0" entered="72" left="72" laneChangedFrom="0" laneChangedTo="0"/>
-        <edge id="-178028204#9" sampledSeconds="3935.26" traveltime="22.27" overlapTraveltime="22.72" density="16.51" laneDensity="8.25" occupancy="1.30" waitingTime="1279.00" timeLoss="1900.49" speed="2.83" speedRelative="0.34" departed="0" arrived="25" entered="174" left="148" laneChangedFrom="29" laneChangedTo="29"/>
-        <edge id="-147053824#2" sampledSeconds="2544.66" traveltime="20.41" overlapTraveltime="20.73" density="6.66" laneDensity="3.33" occupancy="0.52" waitingTime="71.00" timeLoss="275.73" speed="4.93" speedRelative="0.35" departed="0" arrived="1" entered="123" left="121" laneChangedFrom="0" laneChangedTo="0"/>
-        <edge id="147053824#2" sampledSeconds="545.87" traveltime="19.89" overlapTraveltime="20.22" density="1.43" laneDensity="0.71" occupancy="0.11" waitingTime="0.00" timeLoss="32.50" speed="5.05" speedRelative="0.36" departed="0" arrived="0" entered="27" left="27" laneChangedFrom="8" laneChangedTo="8"/>
+    <interval begin="50300.00" end="50400.00" id="sim_bike">
+        <edge id="178028204#9" sampledSeconds="0.00" departed="0" arrived="0" entered="0" left="0" laneChangedFrom="0" laneChangedTo="0"/>
+        <edge id="-178028204#9" sampledSeconds="0.00" departed="0" arrived="0" entered="0" left="0" laneChangedFrom="0" laneChangedTo="0"/>
+        <edge id="-147053824#2" sampledSeconds="0.00" departed="0" arrived="0" entered="0" left="0" laneChangedFrom="0" laneChangedTo="0"/>
+        <edge id="147053824#2" sampledSeconds="21.87" traveltime="18.70" overlapTraveltime="18.99" density="2.18" laneDensity="1.09" occupancy="0.17" waitingTime="0.00" timeLoss="1.11" speed="5.38" speedRelative="0.39" departed="0" arrived="0" entered="2" left="1" laneChangedFrom="0" laneChangedTo="0"/>
     </interval>
 </meandata>
