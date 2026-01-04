@@ -16,7 +16,6 @@ COPY deepsignal ${APP_HOME}/deepsignal
 COPY scenarios.yaml ${APP_HOME}/scenarios.yaml
 COPY models.yaml ${APP_HOME}/models.yaml
 COPY server ${APP_HOME}/server
-COPY support ${APP_HOME}/support
 COPY config ${APP_HOME}/config
 COPY __init__.py ${APP_HOME}/__init__.py
 COPY main.py ${APP_HOME}/main.py
@@ -55,7 +54,6 @@ COPY --from=builder ${APP_HOME}/scenarios.yaml ${APP_HOME}/scenarios.yaml
 COPY --from=builder ${APP_HOME}/models.yaml ${APP_HOME}/models.yaml
 COPY --from=builder ${APP_HOME}/config ${APP_HOME}/config
 COPY --from=builder ${APP_HOME}/server ${APP_HOME}/server
-COPY --from=builder ${APP_HOME}/support ${APP_HOME}/support
 COPY --from=builder ${APP_HOME}/sumo_server.py ${APP_HOME}/sumo_server.py
 COPY --from=builder ${APP_HOME}/__init__.py ${APP_HOME}/__init__.py
 COPY --from=builder ${APP_HOME}/main.py ${APP_HOME}/main.py
