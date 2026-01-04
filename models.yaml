@@ -1,7 +1,6 @@
 lmstudio:
-  # OpenAI-compatible endpoint exposed by LM Studio on the host machine.
-  # In Docker on macOS, use host.docker.internal to reach the host.
-  base_url: "http://host.docker.internal:12345/v1"
+  # OpenAI-compatible endpoint exposed by LM Studio on another LAN machine.
+  base_url: "http://10.16.20.20:12345/v1"
 
 # Put the models you want to benchmark here. This repo will run them sequentially in one benchmark run.
 models:
