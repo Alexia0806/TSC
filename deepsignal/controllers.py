@@ -97,6 +97,17 @@ class MaxPressureController(Controller):
         return {"actions": actions}
 
 
+class FixedTimeController(Controller):
+    """
+    Fallback controller that keeps SUMO's original fixed-time signal plan.
+
+    Implementation: emit no actions (i.e., relinquish external control for this decision tick).
+    """
+
+    def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
+        return {"actions": []}
+
+
 @dataclass
 class LMStudioModel:
     base_url: str
@@ -174,6 +185,12 @@ class LLMControllerAdapter(Controller):
             except requests.exceptions.Timeout:
                 think_time_s += time.monotonic() - start
                 llm_timeouts += 1
+                fallback_used = True
+                if self.fallback is not None:
+                    try:
+                        self.fallback.decide(session)
+                    except Exception:  # noqa: BLE001
+                        pass
                 return {
                     "actions": [],
                     "decision_meta": {
@@ -212,11 +229,14 @@ class LLMControllerAdapter(Controller):
             except Exception:  # noqa: BLE001
                 pass
             logger.warning("LLM output not valid JSON (attempt {}): {}", attempt + 1, content[:2000])
+        fallback_used = True
         if self.fallback is not None:
-            raw = self.fallback.decide(session)
+            try:
+                raw = self.fallback.decide(session)
+            except Exception:  # noqa: BLE001
+                raw = {}
             sanitized = self._sanitize_actions(raw, allowed_tls_ids=allowed_tls_ids, max_actions=1)
             if sanitized is not None:
-                fallback_used = bool(sanitized.get("actions"))
                 return {
                     **sanitized,
                     "decision_meta": {
@@ -391,9 +411,9 @@ class PhaseDurationPromptController(Controller):
         for tls_id_str in targets:
             scenario_desc, state_desc, phase_count, selectable_phases = session.get_tls_prompt_context(tls_id_str)
             if not selectable_phases:
+                fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    fallback_used = True
                     actions.append(fallback_action)
                 continue
             user_prompt = (
@@ -423,6 +443,10 @@ class PhaseDurationPromptController(Controller):
                 think_time_s += time.monotonic() - start
                 llm_timeouts += 1
                 logger.warning("LLM timed out for tls {}: {}", tls_id_str, exc)
+                fallback_used = True
+                fallback_action = _fallback_action(tls_id_str)
+                if isinstance(fallback_action, dict):
+                    actions.append(fallback_action)
                 continue
             except Exception as exc:  # noqa: BLE001
                 think_time_s += time.monotonic() - start
@@ -433,23 +457,23 @@ class PhaseDurationPromptController(Controller):
 
             parsed = _parse_cn_phase_duration(str(content))
             if parsed is None:
+                fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    fallback_used = True
                     actions.append(fallback_action)
                 continue
 
             phase_id, duration_s = parsed
             if phase_count <= 0 or phase_id < 0 or phase_id >= int(phase_count):
+                fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    fallback_used = True
                     actions.append(fallback_action)
                 continue
             if phase_id not in set(selectable_phases):
+                fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    fallback_used = True
                     actions.append(fallback_action)
                 continue
 

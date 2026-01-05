@@ -19,7 +19,13 @@ from deepsignal.config import (
     load_scenarios_config,
     save_scenarios_config,
 )
-from deepsignal.controllers import LLMControllerAdapter, LMStudioModel, MaxPressureController, PhaseDurationPromptController
+from deepsignal.controllers import (
+    FixedTimeController,
+    LLMControllerAdapter,
+    LMStudioModel,
+    MaxPressureController,
+    PhaseDurationPromptController,
+)
 from deepsignal.control_logger import ControlMetricsLogger
 from deepsignal.metrics import (
     AVG_VEHICLE_LENGTH_M,
@@ -29,6 +35,9 @@ from deepsignal.metrics import (
     CI_W_QUEUE,
     CI_W_SAT,
     LANE_LENGTH_M,
+    SAT_FLOW_VPHPL,
+    SAT_LOSS_TIME_S,
+    SAT_X_CLIP,
     TlsEpisodeMetrics,
     compute_ci,
 )
@@ -366,7 +375,7 @@ def run_benchmark(
                         episode_completed = False
                         try:
                             session.start()
-                            controller = _make_controller(model_cfg, model, fallback=MaxPressureController())
+                            controller = _make_controller(model_cfg, model, fallback=FixedTimeController())
                             print(
                                 f"[progress] {completed_episodes}/{total_episodes} episodes | "
                                 f"model={model_label} scenario={scenario.id} tls={tls_id} seed={seed}"
@@ -527,6 +536,43 @@ def run_benchmark(
     _write_model_comparison(out_dir, results, model_cfg)
 
     if timing_rows:
+        timing_csv_path = out_dir / "timing.csv"
+        try:
+            with timing_csv_path.open("w", newline="", encoding="utf-8") as fp:
+                writer = csv.writer(fp)
+                writer.writerow(["run_id", "model", "scenario_id", "tls_id", "seed", "llm_think_time_s", "wall_time_s"])
+                for row in timing_rows:
+                    writer.writerow(
+                        [
+                            str(run_id),
+                            str(row.get("model", "")),
+                            str(row.get("scenario_id", "")),
+                            str(row.get("tls_id", "")),
+                            int(row.get("seed", 0) or 0),
+                            float(row.get("llm_think_time_s", 0.0) or 0.0),
+                            float(row.get("wall_time_s", 0.0) or 0.0),
+                        ]
+                    )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("failed to write timing.csv in {}: {}", out_dir, exc)
+
+        timing_md_path = out_dir / "timing.md"
+        try:
+            lines = [
+                "[timing] per-episode durations (this run only)",
+                "| model | scenario | tls | seed | llm_think_s | wall_s |",
+                "|---|---|---|---:|---:|---:|",
+            ]
+            for row in timing_rows:
+                lines.append(
+                    f"| {row.get('model','')} | {row.get('scenario_id','')} | {row.get('tls_id','')} | "
+                    f"{int(row.get('seed', 0))} | {float(row.get('llm_think_time_s', 0.0)):.3f} | "
+                    f"{float(row.get('wall_time_s', 0.0)):.3f} |"
+                )
+            timing_md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("failed to write timing.md in {}: {}", out_dir, exc)
+
         print("\n[timing] per-episode durations (this run only)")
         print("| model | scenario | tls | seed | llm_think_s | wall_s |")
         print("|---|---|---|---:|---:|---:|")
@@ -600,8 +646,9 @@ def _run_episode(
         has_actions = isinstance(actions, list) and len(actions) > 0
         fallback_used = bool((meta or {}).get("fallback_used")) if isinstance(meta, dict) else False
         llm_only_actions = has_actions and parse_success > 0 and not fallback_used
-        if has_actions and stats is not None:
-            stats.non_empty_decisions += 1
+        if stats is not None:
+            if has_actions:
+                stats.non_empty_decisions += 1
             if fallback_used:
                 stats.fallback_decisions += 1
 
@@ -736,6 +783,11 @@ def _build_manifest(run_id: str, scenario_cfg: ScenariosConfig, model_cfg: Model
                 "w_delay": CI_W_DELAY,
                 "queue_norm": CI_QUEUE_NORM,
                 "delay_norm": CI_DELAY_NORM,
+            },
+            "saturation": {
+                "flow_vphpl": SAT_FLOW_VPHPL,
+                "loss_time_s": SAT_LOSS_TIME_S,
+                "x_clip": SAT_X_CLIP,
             },
         },
         "models": models,

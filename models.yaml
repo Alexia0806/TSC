@@ -17,9 +17,9 @@ models:
       timeout_s: 180.0
       prompt_style: "cn_phase_duration_v1"
 
-  - name: "mradermacher/LightGPT-8B-Llama3-i1-GGUF"
+  - name: "LightGPT-8B-Llama3-i1"
     provider: "lmstudio"
-    model_id: "mradermacher/LightGPT-8B-Llama3-i1-GGUF"
+    model_id: "lightgpt/LightGPT-8B-Llama3"
     params:
       temperature: 0.0
       max_tokens: 256

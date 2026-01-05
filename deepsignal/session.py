@@ -144,6 +144,8 @@ class SumoSession:
         self._tls_phase_start_time: dict[str, float] = {}
         self._tls_passed_by_phase_window: dict[str, dict[int, int]] = {}
         self._tls_lane_prev_veh_ids: dict[str, dict[str, set[str]]] = {}
+        self._tls_entered_by_lane_last_step: dict[str, dict[str, int]] = {}
+        self._tls_green_lanes_last_step: dict[str, set[str]] = {}
         self._collectors: dict[str, TlsMetricsCollector] = {}
         self._episode_steps = 0
         self._done = False
@@ -270,7 +272,8 @@ class SumoSession:
             if self._step_logger is not None:
                 window_steps = _seconds_to_steps(self.scenario.metric_window_seconds, self.scenario.step_length)
                 warmup_collectors = {
-                    tls_id: TlsMetricsCollector(window_seconds=window_steps) for tls_id in self.scenario.tls_targets
+                    tls_id: TlsMetricsCollector(window_seconds=window_steps, step_length_s=float(self.scenario.step_length))
+                    for tls_id in self.scenario.tls_targets
                 }
             for step_index in range(1, warmup_steps + 1):
                 self.conn.simulationStep()
@@ -288,11 +291,15 @@ class SumoSession:
         self._episode_departed_total = 0
         self._episode_running_vehicles_sum = 0
         self._episode_running_vehicles_steps = 0
+        self._tls_entered_by_lane_last_step = {}
+        self._tls_green_lanes_last_step = {}
 
         self._init_tls_program_context()
         self._collectors = {
             tls_id: TlsMetricsCollector(
-                window_seconds=_seconds_to_steps(self.scenario.metric_window_seconds, self.scenario.step_length)
+                window_seconds=_seconds_to_steps(self.scenario.metric_window_seconds, self.scenario.step_length),
+                step_length_s=float(self.scenario.step_length),
+                sat_lane_ids=sorted((self._tls_lane_prev_veh_ids.get(tls_id) or {}).keys()),
             )
             for tls_id in self.scenario.tls_targets
         }
@@ -509,12 +516,25 @@ class SumoSession:
             self._episode_running_vehicles_sum += int(running)
             self._episode_running_vehicles_steps += 1
             self._episode_steps += 1
+            self._collect_metrics_step(
+                collectors=self._collectors,
+                phase="episode",
+                step_index=self._episode_steps,
+                update_phase=True,
+            )
             if (
                 self._traffic_logger is not None
                 and self._traffic_run_id is not None
                 and self._traffic_model_name is not None
                 and self._traffic_tls_id is not None
             ):
+                sat: dict[str, float] = {}
+                try:
+                    collector = self._collectors.get(str(self._traffic_tls_id))
+                    if collector is not None:
+                        sat = collector.saturation_snapshot() or {}
+                except Exception:
+                    sat = {}
                 self._traffic_logger.log_step(
                     run_id=self._traffic_run_id,
                     model_name=self._traffic_model_name,
@@ -530,13 +550,14 @@ class SumoSession:
                     departed_total=int(self._episode_departed_total),
                     total_vehicle=int(running),
                     throughput_vps=float(self.episode_throughput_vps),
+                    sat_cycle_target_s=float(sat.get("sat_cycle_target_s", 0.0) or 0.0),
+                    sat_cycle_elapsed_s=float(sat.get("sat_cycle_elapsed_s", 0.0) or 0.0),
+                    sat_arrived_total=float(sat.get("sat_arrived_total", 0.0) or 0.0),
+                    sat_flow_vph=float(sat.get("sat_flow_vph", 0.0) or 0.0),
+                    sat_green_ratio_mean=float(sat.get("sat_green_ratio_mean", 0.0) or 0.0),
+                    sat_x_int=float(sat.get("sat_x_int", 0.0) or 0.0),
+                    sat_x_max_lane=float(sat.get("sat_x_max_lane", 0.0) or 0.0),
                 )
-            self._collect_metrics_step(
-                collectors=self._collectors,
-                phase="episode",
-                step_index=self._episode_steps,
-                update_phase=True,
-            )
             if episode_total_steps > 0 and self._episode_steps >= episode_total_steps:
                 self._done = True
                 break
@@ -571,23 +592,24 @@ class SumoSession:
         for tls_id, collector in collectors.items():
             lanes = self._tls_lanes.get(tls_id, [])
             if not lanes:
-                collector.add_step(avg_saturation=0.0, avg_queue_m=0.0, avg_delay_s=0.0)
+                collector.add_step(avg_queue_m=0.0, avg_delay_s=0.0, entered_by_lane=None, green_lanes=None)
                 self._log_step_metrics(tls_id=tls_id, collector=collector, phase=phase, step_index=step_index)
                 continue
 
-            sats = []
             queues = []
             delays = []
             for lane_id in lanes:
-                n = int(self.conn.lane.getLastStepVehicleNumber(lane_id))
                 h = int(self.conn.lane.getLastStepHaltingNumber(lane_id))
-                sats.append(min((n * AVG_VEHICLE_LENGTH_M) / LANE_LENGTH_M, 1.0))
                 queues.append(h * AVG_VEHICLE_LENGTH_M)
                 delays.append(_lane_mean_waiting_time(self.conn, lane_id))
-            avg_s = sum(sats) / len(sats) if sats else 0.0
             avg_q = sum(queues) / len(queues) if queues else 0.0
             avg_d = sum(delays) / len(delays) if delays else 0.0
-            collector.add_step(avg_saturation=avg_s, avg_queue_m=avg_q, avg_delay_s=avg_d)
+            collector.add_step(
+                avg_queue_m=avg_q,
+                avg_delay_s=avg_d,
+                entered_by_lane=self._tls_entered_by_lane_last_step.get(tls_id),
+                green_lanes=self._tls_green_lanes_last_step.get(tls_id),
+            )
             self._log_step_metrics(tls_id=tls_id, collector=collector, phase=phase, step_index=step_index)
 
     def _log_step_metrics(
@@ -613,9 +635,12 @@ class SumoSession:
     def _update_phase_and_passed_counts(self) -> None:
         now = float(self.conn.simulation.getTime())
         for tls_id in self.scenario.tls_targets:
+            entered_by_lane: dict[str, int] = {}
+            self._tls_green_lanes_last_step[tls_id] = set()
             try:
                 phase_index = int(self.conn.trafficlight.getPhase(tls_id))
             except Exception:  # noqa: BLE001
+                self._tls_entered_by_lane_last_step[tls_id] = entered_by_lane
                 continue
 
             last_phase = self._tls_last_phase.get(tls_id)
@@ -625,16 +650,17 @@ class SumoSession:
 
             phase_lanes = self._tls_phase_lanes.get(tls_id) or []
             if phase_index < 0 or phase_index >= len(phase_lanes):
+                self._tls_entered_by_lane_last_step[tls_id] = entered_by_lane
                 continue
-            lanes = phase_lanes[phase_index]
-            if not lanes:
-                continue
+            green_lanes = set(phase_lanes[phase_index] or [])
+            self._tls_green_lanes_last_step[tls_id] = green_lanes
 
             prev_by_lane = self._tls_lane_prev_veh_ids.setdefault(tls_id, {})
             passed_by_phase = self._tls_passed_by_phase_window.setdefault(tls_id, {})
             passed_by_phase.setdefault(phase_index, 0)
 
-            for lane_id in lanes:
+            passed_this_step = 0
+            for lane_id in list(prev_by_lane.keys()):
                 try:
                     current_ids = set(self.conn.lane.getLastStepVehicleIDs(lane_id))
                 except Exception:  # noqa: BLE001
@@ -643,10 +669,16 @@ class SumoSession:
                 if prev_ids is None:
                     prev_by_lane[lane_id] = current_ids
                     continue
+                entered = current_ids - prev_ids
+                if entered:
+                    entered_by_lane[lane_id] = int(entered_by_lane.get(lane_id, 0)) + len(entered)
                 departed = prev_ids - current_ids
-                if departed:
-                    passed_by_phase[phase_index] = int(passed_by_phase.get(phase_index, 0)) + len(departed)
+                if departed and lane_id in green_lanes:
+                    passed_this_step += len(departed)
                 prev_by_lane[lane_id] = current_ids
+            if passed_this_step:
+                passed_by_phase[phase_index] = int(passed_by_phase.get(phase_index, 0)) + int(passed_this_step)
+            self._tls_entered_by_lane_last_step[tls_id] = entered_by_lane
 
     def get_metrics(self) -> dict[str, TlsEpisodeMetrics]:
         return {tls_id: collector.finish() for tls_id, collector in self._collectors.items()}

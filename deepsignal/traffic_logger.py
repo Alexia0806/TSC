@@ -31,6 +31,13 @@ class TrafficStepLogger:
                     "departed_total",
                     "total_vehicle",
                     "throughput_vps",
+                    "sat_cycle_target_s",
+                    "sat_cycle_elapsed_s",
+                    "sat_arrived_total",
+                    "sat_flow_vph",
+                    "sat_green_ratio_mean",
+                    "sat_x_int",
+                    "sat_x_max_lane",
                 ]
             )
 
@@ -51,6 +58,13 @@ class TrafficStepLogger:
         departed_total: int,
         total_vehicle: int,
         throughput_vps: float,
+        sat_cycle_target_s: float,
+        sat_cycle_elapsed_s: float,
+        sat_arrived_total: float,
+        sat_flow_vph: float,
+        sat_green_ratio_mean: float,
+        sat_x_int: float,
+        sat_x_max_lane: float,
     ) -> None:
         self._writer.writerow(
             [
@@ -68,6 +82,13 @@ class TrafficStepLogger:
                 int(departed_total),
                 int(total_vehicle),
                 float(throughput_vps),
+                float(sat_cycle_target_s),
+                float(sat_cycle_elapsed_s),
+                float(sat_arrived_total),
+                float(sat_flow_vph),
+                float(sat_green_ratio_mean),
+                float(sat_x_int),
+                float(sat_x_max_lane),
             ]
         )
         self._rows_since_flush += 1
@@ -80,4 +101,3 @@ class TrafficStepLogger:
             self._fp.flush()
         finally:
             self._fp.close()
-

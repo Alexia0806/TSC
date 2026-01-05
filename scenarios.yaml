@@ -7,7 +7,7 @@ scenarios:
       - "247379907"
       - "cluster_1098574052_1098574061_247379905"
     warmup_seconds: 60
-    episode_seconds: 600
+    episode_seconds: 3600
     decision_interval: 10
     metric_window_seconds: 60
     step_length: 1.0
@@ -23,7 +23,7 @@ scenarios:
       - "30624898"
       - "30503246"
     warmup_seconds: 60
-    episode_seconds: 600
+    episode_seconds: 3600
     decision_interval: 10
     metric_window_seconds: 60
     step_length: 1.0
