@@ -17,6 +17,7 @@ from loguru import logger
 from deepsignal.config import ScenarioSpec
 from deepsignal.metrics import AVG_VEHICLE_LENGTH_M, LANE_LENGTH_M, TlsEpisodeMetrics, TlsMetricsCollector
 from deepsignal.step_logger import StepMetricsLogger
+from deepsignal.traffic_logger import TrafficStepLogger
 from deepsignal.utils import get_tls_program_logics
 
 
@@ -117,6 +118,10 @@ class SumoSession:
         seed: int,
         gui: bool,
         step_logger: StepMetricsLogger | None = None,
+        traffic_logger: TrafficStepLogger | None = None,
+        traffic_run_id: str | None = None,
+        traffic_model_name: str | None = None,
+        traffic_tls_id: str | None = None,
         output_dir: Path | None = None,
     ):
         self.scenario = scenario
@@ -124,6 +129,10 @@ class SumoSession:
         self.seed = int(seed)
         self.gui = bool(gui)
         self._step_logger = step_logger
+        self._traffic_logger = traffic_logger
+        self._traffic_run_id = str(traffic_run_id) if traffic_run_id is not None else None
+        self._traffic_model_name = str(traffic_model_name) if traffic_model_name is not None else None
+        self._traffic_tls_id = str(traffic_tls_id) if traffic_tls_id is not None else None
         self._output_dir = output_dir
 
         self.session_id = f"{scenario.id}_{self.seed}"
@@ -138,6 +147,10 @@ class SumoSession:
         self._collectors: dict[str, TlsMetricsCollector] = {}
         self._episode_steps = 0
         self._done = False
+        self._episode_arrived_total = 0
+        self._episode_departed_total = 0
+        self._episode_running_vehicles_sum = 0
+        self._episode_running_vehicles_steps = 0
 
     @property
     def conn(self) -> traci.Connection:
@@ -148,6 +161,27 @@ class SumoSession:
     @property
     def episode_elapsed_s(self) -> float:
         return float(self._episode_steps) * float(self.scenario.step_length)
+
+    @property
+    def episode_arrived_total(self) -> int:
+        return int(self._episode_arrived_total)
+
+    @property
+    def episode_departed_total(self) -> int:
+        return int(self._episode_departed_total)
+
+    @property
+    def episode_mean_running_vehicles(self) -> float:
+        if self._episode_running_vehicles_steps <= 0:
+            return 0.0
+        return float(self._episode_running_vehicles_sum) / float(self._episode_running_vehicles_steps)
+
+    @property
+    def episode_throughput_vps(self) -> float:
+        elapsed = float(self.episode_elapsed_s)
+        if elapsed <= 0:
+            return 0.0
+        return float(self._episode_arrived_total) / elapsed
 
     def start(self) -> None:
         if self._conn is not None:
@@ -250,6 +284,10 @@ class SumoSession:
 
         self._episode_steps = 0
         self._done = False
+        self._episode_arrived_total = 0
+        self._episode_departed_total = 0
+        self._episode_running_vehicles_sum = 0
+        self._episode_running_vehicles_steps = 0
 
         self._init_tls_program_context()
         self._collectors = {
@@ -402,6 +440,14 @@ class SumoSession:
                 if phase_count <= 0 or phase_id < 0 or phase_id >= int(phase_count):
                     continue
 
+                phase_lanes = self._tls_phase_lanes.get(tls_id)
+                if (
+                    phase_lanes is not None
+                    and phase_id < len(phase_lanes)
+                    and not (phase_lanes[phase_id] or [])
+                ):
+                    continue
+
                 try:
                     duration_s = float(raw.get("duration_s", float(self.scenario.decision_interval)))
                 except Exception:  # noqa: BLE001
@@ -441,7 +487,50 @@ class SumoSession:
         self._reset_passed_window()
         for _ in range(steps):
             self.conn.simulationStep()
+            arrived = 0
+            departed = 0
+            try:
+                arrived = int(self.conn.simulation.getArrivedNumber())
+            except Exception:
+                pass
+            try:
+                departed = int(self.conn.simulation.getDepartedNumber())
+            except Exception:
+                pass
+            self._episode_arrived_total += int(arrived)
+            self._episode_departed_total += int(departed)
+            try:
+                running = int(getattr(self.conn.vehicle, "getIDCount")())
+            except Exception:
+                try:
+                    running = len(self.conn.vehicle.getIDList())
+                except Exception:
+                    running = 0
+            self._episode_running_vehicles_sum += int(running)
+            self._episode_running_vehicles_steps += 1
             self._episode_steps += 1
+            if (
+                self._traffic_logger is not None
+                and self._traffic_run_id is not None
+                and self._traffic_model_name is not None
+                and self._traffic_tls_id is not None
+            ):
+                self._traffic_logger.log_step(
+                    run_id=self._traffic_run_id,
+                    model_name=self._traffic_model_name,
+                    scenario_id=str(self.scenario.id),
+                    seed=int(self.seed),
+                    tls_id=self._traffic_tls_id,
+                    step_index=int(self._episode_steps),
+                    sim_time=float(self.conn.simulation.getTime()),
+                    episode_elapsed_s=float(self.episode_elapsed_s),
+                    arrived=int(arrived),
+                    departed=int(departed),
+                    arrived_total=int(self._episode_arrived_total),
+                    departed_total=int(self._episode_departed_total),
+                    total_vehicle=int(running),
+                    throughput_vps=float(self.episode_throughput_vps),
+                )
             self._collect_metrics_step(
                 collectors=self._collectors,
                 phase="episode",
@@ -562,21 +651,22 @@ class SumoSession:
     def get_metrics(self) -> dict[str, TlsEpisodeMetrics]:
         return {tls_id: collector.finish() for tls_id, collector in self._collectors.items()}
 
-    def get_tls_prompt_context(self, tls_id: str) -> tuple[str, str, int]:
+    def get_tls_prompt_context(self, tls_id: str) -> tuple[str, str, int, list[int]]:
         tls_id = str(tls_id).strip()
         phase_lanes = self._tls_phase_lanes.get(tls_id) or []
         phase_count = len(phase_lanes)
-        phases = list(range(phase_count))
+        selectable_phases = [i for i, lanes in enumerate(phase_lanes) if lanes]
         lanes_all = sorted({lane for lanes in phase_lanes for lane in lanes})
 
         scenario_lines = [
             f"路口ID：{tls_id}",
             f"相位数量：{phase_count}",
-            f"相位编号：{json.dumps(phases, ensure_ascii=False)}",
+            f"可选相位（有绿灯车道）：{json.dumps(selectable_phases, ensure_ascii=False)}",
             f"车道编号：{json.dumps(lanes_all, ensure_ascii=False)}",
-            "每个相位控制哪些车道：",
+            "每个可选相位控制哪些车道：",
         ]
-        for i, lanes in enumerate(phase_lanes):
+        for i in selectable_phases:
+            lanes = phase_lanes[i] if i < len(phase_lanes) else []
             scenario_lines.append(f"- 相位{i}：{json.dumps(lanes, ensure_ascii=False)}")
         scenario_desc = "\n".join(scenario_lines)
 
@@ -603,12 +693,13 @@ class SumoSession:
             f"当前相位：{current_phase}",
             f"当前相位持续时间：{phase_duration:.1f}秒",
             f"统计窗口：最近{int(self.scenario.decision_interval)}秒",
-            "每个相位的排队车辆数/通过车辆数：",
+            f"可选相位：{json.dumps(selectable_phases, ensure_ascii=False)}",
+            "每个可选相位的排队车辆数/通过车辆数：",
         ]
-        for i in range(phase_count):
+        for i in selectable_phases:
             q = queue_by_phase[i] if i < len(queue_by_phase) else 0
             p = int(passed_by_phase.get(i, 0))
             state_lines.append(f"- 相位{i}：{q}/{p}")
         state_desc = "\n".join(state_lines)
 
-        return scenario_desc, state_desc, phase_count
+        return scenario_desc, state_desc, phase_count, selectable_phases

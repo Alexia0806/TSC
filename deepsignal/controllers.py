@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import time
 import json
 import re
 from dataclasses import dataclass
@@ -59,11 +61,13 @@ class MaxPressureController(Controller):
                 state = getattr(phase, "state", "")
                 incoming = 0.0
                 outgoing = 0.0
+                has_green = False
                 for link_index, group in enumerate(controlled):
                     if link_index >= len(state):
                         continue
                     if state[link_index] not in {"G", "g"}:
                         continue
+                    has_green = True
                     for link in group:
                         if not link:
                             continue
@@ -72,6 +76,8 @@ class MaxPressureController(Controller):
                             incoming += float(conn.lane.getLastStepVehicleNumber(from_lane))
                         if to_lane:
                             outgoing += float(conn.lane.getLastStepVehicleNumber(to_lane))
+                if not has_green:
+                    continue
                 pressure = incoming - outgoing
                 if best_pressure is None or pressure > best_pressure:
                     best_pressure = pressure
@@ -107,11 +113,27 @@ class LLMControllerAdapter(Controller):
         self._cursor = 0
 
     def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
+        llm_triggers = 0
+        llm_timeouts = 0
+        parse_success = 0
+        fallback_used = False
+        think_time_s = 0.0
+
         state = session.get_state()
         scenario = getattr(session, "scenario", None)
         allowed_tls_ids = [str(x) for x in (getattr(scenario, "tls_targets", None) or [])]
         if not allowed_tls_ids:
-            return {"actions": []}
+            return {
+                "actions": [],
+                "decision_meta": {
+                    "controller": "llm_json_schema",
+                    "llm_triggers": llm_triggers,
+                    "llm_timeouts": llm_timeouts,
+                    "parse_success": parse_success,
+                    "fallback_used": fallback_used,
+                    "llm_think_time_s": think_time_s,
+                },
+            }
         target_tls_id = self._pick_tls_id(allowed_tls_ids)
         allowed_tls_ids = [target_tls_id] if target_tls_id else []
         prompt = self._build_prompt(state, allowed_tls_ids=allowed_tls_ids)
@@ -137,17 +159,56 @@ class LLMControllerAdapter(Controller):
         }
 
         url = self.model.base_url.rstrip("/") + "/chat/completions"
+
+        think_timeout_s = float(os.getenv("DEEPSIGNAL_LLM_THINK_TIMEOUT_S", "10") or 10)
+        timeout_s = min(float(self.model.timeout_s), think_timeout_s) if self.model.timeout_s else think_timeout_s
+
         for attempt in range(2):
-            resp = requests.post(url, json=payload, timeout=float(self.model.timeout_s))
-            resp.raise_for_status()
-            data = resp.json()
-            content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            llm_triggers += 1
+            start = time.monotonic()
+            try:
+                resp = requests.post(url, json=payload, timeout=timeout_s)
+                resp.raise_for_status()
+                data = resp.json()
+                content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            except requests.exceptions.Timeout:
+                think_time_s += time.monotonic() - start
+                llm_timeouts += 1
+                return {
+                    "actions": [],
+                    "decision_meta": {
+                        "controller": "llm_json_schema",
+                        "llm_triggers": llm_triggers,
+                        "llm_timeouts": llm_timeouts,
+                        "parse_success": parse_success,
+                        "fallback_used": fallback_used,
+                        "timeout": True,
+                        "llm_think_time_s": think_time_s,
+                    },
+                }
+            except Exception as exc:  # noqa: BLE001
+                think_time_s += time.monotonic() - start
+                logger.warning("LLM request failed (attempt {}): {}", attempt + 1, exc)
+                continue
+            think_time_s += time.monotonic() - start
+
             json_text = extract_first_json_object(content) or content
             try:
                 parsed = json.loads(json_text)
                 sanitized = self._sanitize_actions(parsed, allowed_tls_ids=allowed_tls_ids, max_actions=1)
-                if sanitized is not None:
-                    return sanitized
+                if sanitized is not None and sanitized.get("actions"):
+                    parse_success += 1
+                    return {
+                        **sanitized,
+                        "decision_meta": {
+                            "controller": "llm_json_schema",
+                            "llm_triggers": llm_triggers,
+                            "llm_timeouts": llm_timeouts,
+                            "parse_success": parse_success,
+                            "fallback_used": fallback_used,
+                            "llm_think_time_s": think_time_s,
+                        },
+                    }
             except Exception:  # noqa: BLE001
                 pass
             logger.warning("LLM output not valid JSON (attempt {}): {}", attempt + 1, content[:2000])
@@ -155,8 +216,29 @@ class LLMControllerAdapter(Controller):
             raw = self.fallback.decide(session)
             sanitized = self._sanitize_actions(raw, allowed_tls_ids=allowed_tls_ids, max_actions=1)
             if sanitized is not None:
-                return sanitized
-        return {"actions": []}
+                fallback_used = bool(sanitized.get("actions"))
+                return {
+                    **sanitized,
+                    "decision_meta": {
+                        "controller": "llm_json_schema",
+                        "llm_triggers": llm_triggers,
+                        "llm_timeouts": llm_timeouts,
+                        "parse_success": parse_success,
+                        "fallback_used": fallback_used,
+                        "llm_think_time_s": think_time_s,
+                    },
+                }
+        return {
+            "actions": [],
+            "decision_meta": {
+                "controller": "llm_json_schema",
+                "llm_triggers": llm_triggers,
+                "llm_timeouts": llm_timeouts,
+                "parse_success": parse_success,
+                "fallback_used": fallback_used,
+                "llm_think_time_s": think_time_s,
+            },
+        }
 
     @staticmethod
     def _sanitize_actions(parsed: Any, *, allowed_tls_ids: list[str], max_actions: int) -> dict[str, Any] | None:
@@ -225,7 +307,7 @@ class LLMControllerAdapter(Controller):
 CN_PHASE_DURATION_SYSTEM_PROMPT = """你是一位交通信号控制专家。你的目标是尽可能降低排队车辆数与延误、提升通行效率。
 根据给定的交通场景和交通状态，选择下一个信号相位及其持续时间。
 你必须直接回答且只输出一行，格式必须是：下一个信号相位：{数字}，持续时间：{秒数}秒
-其中数字是相位索引（从0开始）。持续时间必须是正整数秒，建议为“决策间隔”的整数倍。"""
+其中数字是相位索引（从0开始）。持续时间必须是正整数秒。"""
 
 
 _PHASE_RE = re.compile(r"(?:下一个信号相位|下一个相位|下一信号相位)\s*[:：]\s*(\d+)")
@@ -251,13 +333,28 @@ class PhaseDurationPromptController(Controller):
     def __init__(self, model: LMStudioModel, *, fallback: Controller | None = None):
         self.model = model
         self.fallback = fallback
-        self._plans: dict[str, tuple[int, float]] = {}
 
     def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
+        llm_triggers = 0
+        llm_timeouts = 0
+        parse_success = 0
+        fallback_used = False
+        think_time_s = 0.0
+
         now = float(session.conn.simulation.getTime())
         targets = [str(x) for x in session.scenario.tls_targets if str(x).strip()]
         if not targets:
-            return {"actions": []}
+            return {
+                "actions": [],
+                "decision_meta": {
+                    "controller": "cn_phase_duration_v1",
+                    "llm_triggers": llm_triggers,
+                    "llm_timeouts": llm_timeouts,
+                    "parse_success": parse_success,
+                    "fallback_used": fallback_used,
+                    "llm_think_time_s": think_time_s,
+                },
+            }
         decision_interval_s = float(session.scenario.decision_interval)
         decision_interval_s = decision_interval_s if decision_interval_s > 0 else 1.0
 
@@ -288,17 +385,19 @@ class PhaseDurationPromptController(Controller):
 
         actions: list[dict[str, Any]] = []
 
-        for tls_id_str in targets:
-            planned = self._plans.get(tls_id_str)
-            if planned is not None:
-                _, end_time = planned
-                if now < float(end_time):
-                    continue
-                self._plans.pop(tls_id_str, None)
+        think_timeout_s = float(os.getenv("DEEPSIGNAL_LLM_THINK_TIMEOUT_S", "10") or 10)
+        timeout_s = min(float(self.model.timeout_s), think_timeout_s) if self.model.timeout_s else think_timeout_s
 
-            scenario_desc, state_desc, phase_count = session.get_tls_prompt_context(tls_id_str)
+        for tls_id_str in targets:
+            scenario_desc, state_desc, phase_count, selectable_phases = session.get_tls_prompt_context(tls_id_str)
+            if not selectable_phases:
+                fallback_action = _fallback_action(tls_id_str)
+                if isinstance(fallback_action, dict):
+                    fallback_used = True
+                    actions.append(fallback_action)
+                continue
             user_prompt = (
-                f"决策间隔：{int(round(decision_interval_s))}秒（持续时间建议为其整数倍）\n\n"
+                f"决策间隔：{int(round(decision_interval_s))}秒\n\n"
                 f"交通场景：\n{scenario_desc}\n\n交通状态：\n{state_desc}\n"
             )
 
@@ -314,18 +413,29 @@ class PhaseDurationPromptController(Controller):
             }
 
             try:
-                resp = requests.post(url, json=payload, timeout=float(self.model.timeout_s))
+                llm_triggers += 1
+                start = time.monotonic()
+                resp = requests.post(url, json=payload, timeout=timeout_s)
                 resp.raise_for_status()
                 data = resp.json()
                 content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            except requests.exceptions.Timeout as exc:
+                think_time_s += time.monotonic() - start
+                llm_timeouts += 1
+                logger.warning("LLM timed out for tls {}: {}", tls_id_str, exc)
+                continue
             except Exception as exc:  # noqa: BLE001
+                think_time_s += time.monotonic() - start
                 logger.warning("LLM request failed for tls {}: {}", tls_id_str, exc)
                 content = ""
+            else:
+                think_time_s += time.monotonic() - start
 
             parsed = _parse_cn_phase_duration(str(content))
             if parsed is None:
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
+                    fallback_used = True
                     actions.append(fallback_action)
                 continue
 
@@ -333,12 +443,20 @@ class PhaseDurationPromptController(Controller):
             if phase_count <= 0 or phase_id < 0 or phase_id >= int(phase_count):
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
+                    fallback_used = True
+                    actions.append(fallback_action)
+                continue
+            if phase_id not in set(selectable_phases):
+                fallback_action = _fallback_action(tls_id_str)
+                if isinstance(fallback_action, dict):
+                    fallback_used = True
                     actions.append(fallback_action)
                 continue
 
-            duration_s = max(20, min(int(duration_s), 90))
+            min_duration_s = max(1, int(round(decision_interval_s)))
+            duration_s = max(min_duration_s, min(int(duration_s), 90))
             duration_s = _round_duration(duration_s)
-            self._plans[tls_id_str] = (int(phase_id), now + float(duration_s))
+            parse_success += 1
             actions.append(
                 {
                     "tls_id": tls_id_str,
@@ -348,4 +466,14 @@ class PhaseDurationPromptController(Controller):
                 }
             )
 
-        return {"actions": actions}
+        return {
+            "actions": actions,
+            "decision_meta": {
+                "controller": "cn_phase_duration_v1",
+                "llm_triggers": llm_triggers,
+                "llm_timeouts": llm_timeouts,
+                "parse_success": parse_success,
+                "fallback_used": fallback_used,
+                "llm_think_time_s": think_time_s,
+            },
+        }

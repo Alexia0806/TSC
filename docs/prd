@@ -147,7 +147,7 @@ python -m deepsignal.cli run_benchmark \
 
 - `max_pressure`（baseline）
 - `DeepSignal-4B`
-- `lightgpt-8b-llama3`
+- `mradermacher/LightGPT-8B-Llama3-i1-GGUF`
 - `qwen/qwen3-30b-a3b-250`
 - `qwen/qwen3-4b-2507`
 - `penai/gpt-oss-20b`
