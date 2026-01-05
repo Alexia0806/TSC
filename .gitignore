@@ -21,11 +21,9 @@ dist/
 *.tar
 
 # Local runtime data
-.sumo-data/logs/
-.sumo-data/runs/
-.sumo-data/tmp/
-.sumo-data/sumo-outputs/
-.sumo-data/.DS_Store
+.sumo-data/
+runs/
+logs/
 
 # Scenario generated outputs/logs (keep scenario sources clean)
 sumo-scenarios-main/**/outputs/*
