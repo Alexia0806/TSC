@@ -42,8 +42,6 @@ BENCHMARK_PY="${BENCHMARK_PY:-/srv/client/.venv/bin/python}"
 BENCHMARK_LOG_DIR="${BENCHMARK_LOG_DIR:-${HOST_DATA_DIR}/logs}"
 BENCHMARK_LOG_FILE="${BENCHMARK_LOG_FILE:-}"
 BENCHMARK_LOG_TO_FILE="${BENCHMARK_LOG_TO_FILE:-0}"
-DOC_LOG_DIR="${DOC_LOG_DIR:-${ROOT_DIR}/docs/log}"
-CONTAINER_DOC_LOG_DIR="${CONTAINER_DOC_LOG_DIR:-/srv/docs-log}"
 
 if [[ -z "${BENCHMARK_GUI}" ]]; then
   # Default to headless to avoid common XQuartz/GLX errors on macOS.
@@ -185,12 +183,8 @@ if [[ "${RUN}" == "1" ]]; then
   if [[ "${RUN_ARGS}" != *":/srv/sumo-data"* ]]; then
     RUN_ARGS+=" -v ${HOST_DATA_DIR}:/srv/sumo-data"
   fi
-  mkdir -p "${DOC_LOG_DIR}"
-  if [[ "${RUN_ARGS}" != *":${CONTAINER_DOC_LOG_DIR}"* ]]; then
-    RUN_ARGS+=" -v ${DOC_LOG_DIR}:${CONTAINER_DOC_LOG_DIR}"
-  fi
   if [[ "${RUN_ARGS}" != *"DEEPSIGNAL_METRICS_LOG_DIR="* ]]; then
-    RUN_ARGS+=" -e DEEPSIGNAL_METRICS_LOG_DIR=${CONTAINER_DOC_LOG_DIR}"
+    RUN_ARGS+=" -e DEEPSIGNAL_METRICS_LOG_DIR=/srv/sumo-data/logs"
   fi
   if [[ -d "${HOST_SCENARIOS_DIR}" && "${RUN_ARGS}" != *":/srv/client/sumo-scenarios-main"* ]]; then
     scenario_mount="${HOST_SCENARIOS_DIR}:/srv/client/sumo-scenarios-main"

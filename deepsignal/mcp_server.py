@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -34,7 +35,15 @@ class SessionManager:
         if session_id in self._sessions:
             self._sessions[session_id].close()
             del self._sessions[session_id]
-        session = SumoSession(scenario=scenario, scenarios_root=Path(cfg.scenarios_root), seed=seed, gui=gui)
+        data_root = Path(os.getenv("DEEPSIGNAL_RUNS_ROOT", ".sumo-data/runs")).parent
+        sumo_outputs_dir = ensure_dir(data_root / "tmp" / "mcp" / session_id)
+        session = SumoSession(
+            scenario=scenario,
+            scenarios_root=Path(cfg.scenarios_root),
+            seed=seed,
+            gui=gui,
+            output_dir=sumo_outputs_dir,
+        )
         session.start()
         self._sessions[session_id] = session
         return session_id
@@ -45,8 +54,16 @@ class SessionManager:
             raise ValueError(f"unknown session_id: {session_id}")
         return session
 
-    def export_results(self, run_id: str, *, runs_root: str | Path = "runs", model_name: str = "MCP") -> dict[str, str]:
+    def export_results(
+        self,
+        run_id: str,
+        *,
+        runs_root: str | Path | None = None,
+        model_name: str = "MCP",
+    ) -> dict[str, str]:
         run_id = run_id or make_run_id("mcp")
+        if runs_root is None:
+            runs_root = os.getenv("DEEPSIGNAL_RUNS_ROOT", ".sumo-data/runs")
         out_dir = ensure_dir(Path(runs_root) / run_id / "metrics")
 
         scenario_tls_metrics: dict[str, dict[str, dict[str, Any]]] = {model_name: {}}
@@ -108,11 +125,10 @@ def create_mcp_app(*, name: str, scenarios_path: str | Path = "scenarios.yaml") 
         metrics = {tls_id: m.as_dict() for tls_id, m in session.get_metrics().items()}
         return {"scenario_id": session.scenario.id, "tls_metrics": metrics}
 
-    @mcp.tool(description="Export results JSON files under runs/<run_id>/metrics")
+    @mcp.tool(description="Export results JSON files under .sumo-data/runs/<run_id>/metrics")
     def export_results(run_id: str) -> dict[str, str]:
         paths = manager.export_results(run_id)
         logger.info("exported results to {}", paths)
         return paths
 
     return mcp
-

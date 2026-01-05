@@ -17,7 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     default_scenarios = os.getenv("DEEPSIGNAL_SCENARIOS_CONFIG", "scenarios.yaml")
     default_models = os.getenv("DEEPSIGNAL_MODELS_CONFIG", "models.yaml")
-    default_runs_root = os.getenv("DEEPSIGNAL_RUNS_ROOT", "runs")
+    default_runs_root = os.getenv("DEEPSIGNAL_RUNS_ROOT", ".sumo-data/runs")
 
     p_select = sub.add_parser("select_targets", help="Auto-pick top-3 tls_targets for each scenario")
     p_select.add_argument("--scenarios", default=default_scenarios)

@@ -117,12 +117,14 @@ class SumoSession:
         seed: int,
         gui: bool,
         step_logger: StepMetricsLogger | None = None,
+        output_dir: Path | None = None,
     ):
         self.scenario = scenario
         self.scenarios_root = scenarios_root
         self.seed = int(seed)
         self.gui = bool(gui)
         self._step_logger = step_logger
+        self._output_dir = output_dir
 
         self.session_id = f"{scenario.id}_{self.seed}"
         self._conn: traci.Connection | None = None
@@ -172,6 +174,26 @@ class SumoSession:
             "--start",
             "--quit-on-end",
         ]
+
+        output_dir = self._output_dir
+        if output_dir is None:
+            env_dir = str(os.getenv("DEEPSIGNAL_SUMO_OUTPUT_DIR", "") or "").strip()
+            if env_dir:
+                output_dir = Path(env_dir)
+            else:
+                runs_root = str(os.getenv("DEEPSIGNAL_RUNS_ROOT", str(Path(".sumo-data") / "runs")) or "").strip()
+                data_root = Path(runs_root).parent if runs_root else Path(".sumo-data")
+                output_dir = data_root / "sumo-outputs" / str(self.scenario.id) / str(self.seed)
+
+        try:
+            output_dir = Path(output_dir).expanduser().resolve()
+        except Exception:
+            output_dir = Path(output_dir).expanduser().absolute()
+        output_dir.mkdir(parents=True, exist_ok=True)
+        prefix = str(output_dir)
+        if not prefix.endswith(os.sep):
+            prefix += os.sep
+        sumo_cmd.extend(["--output-prefix", prefix])
 
         logger.info("Starting SUMO session {} with {}", self.session_id, " ".join(sumo_cmd))
 

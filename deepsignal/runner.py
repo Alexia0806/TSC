@@ -121,7 +121,15 @@ def select_targets(
             metric_window_seconds=scenario.metric_window_seconds,
             step_length=scenario.step_length,
         )
-        session = SumoSession(scenario=scenario_for_start, scenarios_root=root, seed=seed, gui=False)
+        data_root = Path(os.getenv("DEEPSIGNAL_RUNS_ROOT", str(Path(".sumo-data") / "runs"))).parent
+        sumo_outputs_dir = ensure_dir(data_root / "tmp" / "select_targets" / scenario.id / str(seed))
+        session = SumoSession(
+            scenario=scenario_for_start,
+            scenarios_root=root,
+            seed=seed,
+            gui=False,
+            output_dir=sumo_outputs_dir,
+        )
         try:
             session.start()
             tls_ids = list(session.conn.trafficlight.getIDList())
@@ -194,7 +202,7 @@ def run_benchmark(
     models_path: str | Path,
     seeds: str | Iterable[int],
     run_id: str | None = None,
-    runs_root: str | Path = "runs",
+    runs_root: str | Path = ".sumo-data/runs",
     gui: bool = False,
     save_by_seed: bool = False,
 ) -> Path:
@@ -207,6 +215,8 @@ def run_benchmark(
     out_dir = ensure_dir(Path(runs_root) / run_id / "metrics")
 
     metrics_log_dir = str(os.getenv("DEEPSIGNAL_METRICS_LOG_DIR", "") or "").strip()
+    if not metrics_log_dir:
+        metrics_log_dir = str(Path(runs_root).parent / "logs")
     metrics_logger: EpisodeMetricsLogger | None = None
     if metrics_log_dir:
         try:
@@ -293,12 +303,22 @@ def run_benchmark(
                             )
 
                         scenario_one_tls = replace(scenario_by_id[scenario.id], tls_targets=[str(tls_id)])
+                        sumo_outputs_dir = ensure_dir(
+                            Path(runs_root)
+                            / run_id
+                            / "sumo-outputs"
+                            / model_dir
+                            / scenario.id
+                            / tls_dir
+                            / str(seed)
+                        )
                         session = SumoSession(
                             scenario=scenario_one_tls,
                             scenarios_root=scenarios_root,
                             seed=seed,
                             gui=gui,
                             step_logger=step_logger,
+                            output_dir=sumo_outputs_dir,
                         )
                         try:
                             session.start()

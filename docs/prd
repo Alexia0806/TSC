@@ -216,16 +216,16 @@ python -m deepsignal.cli run_benchmark \
 日志落盘格式要求：
 - 建议使用 **CSV 或 JSONL**（方便按行流式写入，文件可很大）
 - 建议路径（可按 episode 分文件，避免单文件过大）：
-  - `runs/<run_id>/logs/<model>/<scenario_id>/<seed>/step_metrics.csv`
+  - `.sumo-data/runs/<run_id>/logs/<model>/<scenario_id>/<tls_id>/<seed>/step_metrics.csv`
 - 每行至少包含：`model, scenario_id, seed, tls_id, step_index, sim_time` + 上述 5 个指标字段
 
 ### 5.5 FR-5：终端显示完成进度
 
 要求：
 - 运行 `run_benchmark` 时，终端至少显示：
-  - 总体进度：已完成 episode 数 / 总 episode 数（models×scenarios×seeds）
+  - 总体进度：已完成 episode 数 / 总 episode 数（models×Σlen(tls_targets)×seeds）
   - 当前 episode 进度：已完成仿真秒数 / 600s（或百分比）
-  - 当前正在跑的：`model / scenario_id / seed`
+  - 当前正在跑的：`model / scenario_id / tls_id / seed`
 
 ### 5.6 FR-6：保持原有汇总输出，并新增日志/定位输出
 
