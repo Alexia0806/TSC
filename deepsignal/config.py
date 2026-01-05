@@ -90,17 +90,24 @@ def load_scenarios_config(path: str | Path) -> ScenariosConfig:
     root = str(data.get("scenarios_root") or DEFAULT_SCENARIOS_ROOT)
     scenarios: list[ScenarioSpec] = []
     for raw in data.get("scenarios") or []:
+        warmup_seconds_raw = raw.get("warmup_seconds")
+        episode_seconds_raw = raw.get("episode_seconds")
+        decision_interval_raw = raw.get("decision_interval")
+        metric_window_seconds_raw = raw.get("metric_window_seconds")
+        step_length_raw = raw.get("step_length")
         spec = ScenarioSpec(
             id=str(raw.get("id") or "").strip(),
             sumocfg=str(raw.get("sumocfg") or "").strip(),
             split=(str(raw.get("split")).strip() if raw.get("split") is not None else None),
             tls_targets=list(raw.get("tls_targets") or []),
             tls_others_policy=str(raw.get("tls_others_policy") or "keep_sumo"),
-            warmup_seconds=int(raw.get("warmup_seconds") or DEFAULT_WARMUP_SECONDS),
-            episode_seconds=int(raw.get("episode_seconds") or DEFAULT_EPISODE_SECONDS),
-            decision_interval=int(raw.get("decision_interval") or DEFAULT_DECISION_INTERVAL),
-            metric_window_seconds=int(raw.get("metric_window_seconds") or DEFAULT_METRIC_WINDOW_SECONDS),
-            step_length=float(raw.get("step_length") or DEFAULT_STEP_LENGTH),
+            warmup_seconds=int(warmup_seconds_raw if warmup_seconds_raw is not None else DEFAULT_WARMUP_SECONDS),
+            episode_seconds=int(episode_seconds_raw if episode_seconds_raw is not None else DEFAULT_EPISODE_SECONDS),
+            decision_interval=int(decision_interval_raw if decision_interval_raw is not None else DEFAULT_DECISION_INTERVAL),
+            metric_window_seconds=int(
+                metric_window_seconds_raw if metric_window_seconds_raw is not None else DEFAULT_METRIC_WINDOW_SECONDS
+            ),
+            step_length=float(step_length_raw if step_length_raw is not None else DEFAULT_STEP_LENGTH),
         )
         spec.validate()
         scenarios.append(spec)

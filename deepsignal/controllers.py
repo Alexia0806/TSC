@@ -222,10 +222,10 @@ class LLMControllerAdapter(Controller):
         return "\n".join(lines)
 
 
-CN_PHASE_DURATION_SYSTEM_PROMPT = """你是一位交通管理专家。你可以运用你的交通常识知识来解决交通信号控制任务。
-根据给定的交通场景和交通状态，预测下一个信号相位及其持续时间。
-你必须直接回答，格式必须是：下一个信号相位：{数字}，持续时间：{秒数}秒
-其中数字是相位索引（从0开始），秒数是持续时间（通常在20-90秒之间）。"""
+CN_PHASE_DURATION_SYSTEM_PROMPT = """你是一位交通信号控制专家。你的目标是尽可能降低排队车辆数与延误、提升通行效率。
+根据给定的交通场景和交通状态，选择下一个信号相位及其持续时间。
+你必须直接回答且只输出一行，格式必须是：下一个信号相位：{数字}，持续时间：{秒数}秒
+其中数字是相位索引（从0开始）。持续时间必须是正整数秒，建议为“决策间隔”的整数倍。"""
 
 
 _PHASE_RE = re.compile(r"(?:下一个信号相位|下一个相位|下一信号相位)\s*[:：]\s*(\d+)")
@@ -252,91 +252,100 @@ class PhaseDurationPromptController(Controller):
         self.model = model
         self.fallback = fallback
         self._plans: dict[str, tuple[int, float]] = {}
-        self._cursor = 0
 
     def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
         now = float(session.conn.simulation.getTime())
         targets = [str(x) for x in session.scenario.tls_targets if str(x).strip()]
         if not targets:
             return {"actions": []}
-        tls_id_str = targets[self._cursor % len(targets)]
-        self._cursor += 1
+        decision_interval_s = float(session.scenario.decision_interval)
+        decision_interval_s = decision_interval_s if decision_interval_s > 0 else 1.0
 
-        def _fallback_action() -> dict[str, Any] | None:
+        def _round_duration(duration_s: int) -> int:
+            step = int(round(decision_interval_s))
+            step = step if step > 0 else 1
+            return max(step, int(round(duration_s / step)) * step)
+
+        fallback_actions: dict[str, dict[str, Any]] | None = None
+
+        def _fallback_action(tls_id: str) -> dict[str, Any] | None:
+            nonlocal fallback_actions
             if self.fallback is None:
                 return None
+            if fallback_actions is None:
+                fallback_actions = {}
+                try:
+                    raw = self.fallback.decide(session) or {}
+                    for action in raw.get("actions") or []:
+                        if not isinstance(action, dict):
+                            continue
+                        k = str(action.get("tls_id") or "").strip()
+                        if k:
+                            fallback_actions[k] = action
+                except Exception:  # noqa: BLE001
+                    return None
+            return fallback_actions.get(tls_id)
+
+        actions: list[dict[str, Any]] = []
+
+        for tls_id_str in targets:
+            planned = self._plans.get(tls_id_str)
+            if planned is not None:
+                _, end_time = planned
+                if now < float(end_time):
+                    continue
+                self._plans.pop(tls_id_str, None)
+
+            scenario_desc, state_desc, phase_count = session.get_tls_prompt_context(tls_id_str)
+            user_prompt = (
+                f"决策间隔：{int(round(decision_interval_s))}秒（持续时间建议为其整数倍）\n\n"
+                f"交通场景：\n{scenario_desc}\n\n交通状态：\n{state_desc}\n"
+            )
+
+            url = self.model.base_url.rstrip("/") + "/chat/completions"
+            payload = {
+                "model": self.model.model_id,
+                "temperature": float(self.model.temperature),
+                "max_tokens": int(self.model.max_tokens),
+                "messages": [
+                    {"role": "system", "content": CN_PHASE_DURATION_SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+            }
+
             try:
-                raw = self.fallback.decide(session) or {}
-                for action in raw.get("actions") or []:
-                    if isinstance(action, dict) and str(action.get("tls_id")) == tls_id_str:
-                        return action
-            except Exception:  # noqa: BLE001
-                return None
-            return None
+                resp = requests.post(url, json=payload, timeout=float(self.model.timeout_s))
+                resp.raise_for_status()
+                data = resp.json()
+                content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("LLM request failed for tls {}: {}", tls_id_str, exc)
+                content = ""
 
-        planned = self._plans.get(tls_id_str)
-        if planned is not None:
-            phase_id, end_time = planned
-            if now < float(end_time):
-                remaining = max(1, int(round(float(end_time) - now)))
-                return {
-                    "actions": [
-                        {
-                            "tls_id": tls_id_str,
-                            "action_type": "phase_select",
-                            "phase_id": int(phase_id),
-                            "duration_s": int(remaining),
-                        }
-                    ]
-                }
-            self._plans.pop(tls_id_str, None)
+            parsed = _parse_cn_phase_duration(str(content))
+            if parsed is None:
+                fallback_action = _fallback_action(tls_id_str)
+                if isinstance(fallback_action, dict):
+                    actions.append(fallback_action)
+                continue
 
-        scenario_desc, state_desc, phase_count = session.get_tls_prompt_context(tls_id_str)
-        user_prompt = f"交通场景：\n{scenario_desc}\n\n交通状态：\n{state_desc}\n"
+            phase_id, duration_s = parsed
+            if phase_count <= 0 or phase_id < 0 or phase_id >= int(phase_count):
+                fallback_action = _fallback_action(tls_id_str)
+                if isinstance(fallback_action, dict):
+                    actions.append(fallback_action)
+                continue
 
-        url = self.model.base_url.rstrip("/") + "/chat/completions"
-        payload = {
-            "model": self.model.model_id,
-            "temperature": float(self.model.temperature),
-            "max_tokens": int(self.model.max_tokens),
-            "messages": [
-                {"role": "system", "content": CN_PHASE_DURATION_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-
-        try:
-            resp = requests.post(url, json=payload, timeout=float(self.model.timeout_s))
-            resp.raise_for_status()
-            data = resp.json()
-            content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("LLM request failed for tls {}: {}", tls_id_str, exc)
-            content = ""
-
-        parsed = _parse_cn_phase_duration(str(content))
-        if parsed is None:
-            fallback_action = _fallback_action()
-            if isinstance(fallback_action, dict):
-                return {"actions": [fallback_action]}
-            return {"actions": []}
-
-        phase_id, duration_s = parsed
-        if phase_count <= 0 or phase_id < 0 or phase_id >= int(phase_count):
-            fallback_action = _fallback_action()
-            if isinstance(fallback_action, dict):
-                return {"actions": [fallback_action]}
-            return {"actions": []}
-
-        duration_s = max(20, min(int(duration_s), 90))
-        self._plans[tls_id_str] = (int(phase_id), now + float(duration_s))
-        return {
-            "actions": [
+            duration_s = max(20, min(int(duration_s), 90))
+            duration_s = _round_duration(duration_s)
+            self._plans[tls_id_str] = (int(phase_id), now + float(duration_s))
+            actions.append(
                 {
                     "tls_id": tls_id_str,
                     "action_type": "phase_select",
                     "phase_id": int(phase_id),
                     "duration_s": int(duration_s),
                 }
-            ]
-        }
+            )
+
+        return {"actions": actions}
