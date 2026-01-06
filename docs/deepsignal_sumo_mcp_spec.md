@@ -113,45 +113,49 @@ LLM 每个决策点必须输出可解析的 JSON（不要自由文本），例�
 - `average_queue_length`
 - `max_saturation`
 - `max_queue_length`
-- `mean_congestion_index`（窗口 CI 的均值，0–1）
 
 ### 4.1 指标计算口径（必须按此实现）
-常量：`lane_length = 100m`，`avg_vehicle_length = 5m`  
-令 \(t\) 为窗口内仿真步，\(l\) 为有效受控车道，\(L_t\) 为该步有效车道数。
+本仓库最终口径以 `docs/log/README.md` 为准，这里给出核心摘要（单位写清，便于复现）：
 
-**单车道饱和度（只用车辆数 n）**
+**饱和度（degree of saturation）**：按“到达数 + 有效绿灯时间”的方法 B 计算。窗口长度为 `C = metric_window_seconds`（秒），对每条 incoming lane `k`：
+
+- `N_k`：窗口内到达数（通过相邻两步 `traci.lane.getLastStepVehicleIDs` 的集合差分统计进入车辆数）
+- `g_k`：窗口内有效绿灯秒数（按相位推导本秒哪些 lanes 为 `G/g` 并累加；可扣除损失时间 `L*starts_k`）
+- `s`：饱和流率（veh/h/ln），`s = DEEPSIGNAL_SAT_FLOW_VPHPL`（默认 1800）
+
 \[
-s_{t,l}=\min\left(\frac{n_{t,l}\cdot 5}{100},1\right)
+X_k=\frac{N_k\cdot 3600}{s\cdot g_k},\quad X_k=\min(X_k,\mathrm{SAT\_X\_CLIP})
 \]
 
-**单车道排队长度（米）**
+路口窗口饱和度（按到达占比加权）：
 \[
-q_{t,l}=h_{t,l}\cdot 5
+X_{int}=\sum_k \left(\frac{N_k}{\sum_j N_j}\right) X_k \quad (\sum_j N_j=0 \Rightarrow X_{int}=0)
 \]
 
-**步级车道平均**
+episode 汇总：
+- `average_saturation`：episode 内各窗口 `X_int` 的时间加权平均
+- `max_saturation`：episode 内各窗口 `X_int` 的最大值
+
+**排队长度（m）**：用“停止车辆的有效占用长度”求和，而不是固定 `halting*5m`。每秒、每条 incoming lane：
+
+- lane 上车辆 ID：`traci.lane.getLastStepVehicleIDs`
+- 排队判定：`traci.vehicle.getSpeed(veh_id) <= v_th`，`v_th = DEEPSIGNAL_QUEUE_SPEED_THRESHOLD_MPS`（默认 0.1）
+- stopline 距离过滤：`dist_to_stopline = lane_length - lanePos <= D`，`D = DEEPSIGNAL_QUEUE_STOPLINE_DISTANCE_M`（默认 150）
+- 有效长度：`effective_len = traci.vehicle.getLength(veh_id) + traci.vehicle.getMinGap(veh_id)`
+
+lane 队列长度：
 \[
-\bar{s}_t=\frac{1}{L_t}\sum s_{t,l},\quad
-\bar{q}_t=\frac{1}{L_t}\sum q_{t,l}
+queue_m(t,k)=\sum_{\text{queued veh}} effective\_len
 \]
 
-**窗口聚合**
-- `average_saturation` \(=\frac{1}{T}\sum\bar{s}_t\)
-- `average_queue_length` \(=\frac{1}{T}\sum\bar{q}_t\)（含义：每车道平均排队长度）
-- `max_saturation` \(=\max \bar{s}_t\)
-- `max_queue_length` \(=\max \bar{q}_t\)
-
-**拥堵指数 CI（0–1）**（窗口级）
+路口队列长度（对 incoming lanes 取均值）：
 \[
-CI=0.4\cdot \min(\mathrm{average\_saturation},1)
-+0.3\cdot \min\left(\frac{\mathrm{average\_queue\_length}}{50},1\right)
-+0.3\cdot \min\left(\frac{\mathrm{average\_delay}}{60},1\right)
+queue_m(t)=\mathrm{mean}_k(queue_m(t,k))
 \]
 
-- `average_delay`：窗口内按 lane waiting time 统计并平均（实现固定一种口径）
-- `mean_congestion_index`：对一个 episode 的所有窗口 CI 取均值
-
-> 注意：`average_queue_length` 是“每车道平均”，因此队列项分母固定为 50（不乘车道数）。
+episode 汇总：
+- `average_queue_length = mean_t queue_m(t)`
+- `max_queue_length = max_t queue_m(t)`
 
 ---
 
@@ -184,7 +188,7 @@ runs/<run_id>/
 - `scenarios_root`: 固定为 `sumo-scenarios-main`
 - seeds
 - sim 参数：warmup/episode/decision_interval/window
-- metrics 常量：lane_length、vehicle_length、CI 权重、归一化常量
+- metrics 常量：lane_length、vehicle_length、队列判定阈值、饱和度参数
 - models 列表（name/provider/model_id/url/params）
 - scenarios 列表（id/sumocfg/tls_targets/tls_others_policy）
 
@@ -201,8 +205,7 @@ runs/<run_id>/
         "average_saturation": 0.1580,
         "average_queue_length": 5.55,
         "max_saturation": 0.2320,
-        "max_queue_length": 12.50,
-        "mean_congestion_index": 0.1550
+        "max_queue_length": 12.50
       }
     }
   }
@@ -214,9 +217,9 @@ runs/<run_id>/
 ## 7) 最终对比表（展示要求，可选生成）
 生成与示例一致的对比表：
 - 行：模型（可带链接；Ours 加粗）
-- 列：平均饱和度、平均排队长度、最大饱和度、最大排队长度、平均拥堵指数
+- 列：平均饱和度、平均排队长度、最大饱和度、最大排队长度（可选再加控制/旅行时间类指标）
 - 数值保留 4 位小数
-- 默认按平均拥堵指数升序排序
+- 默认按 `avg_queue` 升序排序（队列越短越好）
 
 ---
 

@@ -39,7 +39,7 @@
 1. 使用两个 SUMO 场景：`cologne8`、`ingolstadt21`（见第 4 节）。
 2. 固定评测 10 个信号灯（3+7），并能定位它们在 `*.net.xml` 中对应的“具体路口”（junction 信息）。
 3. 每次评测仿真时长改为 **600s**（是否包含 warmup 见第 5.3）。
-4. 记录**逐步日志**：每一步都记录 5 个指标（`average_saturation / average_queue_length / max_saturation / max_queue_length / mean_congestion_index`）。
+4. 记录**逐步日志**：每一步都记录 4 个指标（`average_saturation / average_queue_length / max_saturation / max_queue_length`）。
 5. 终端实时显示评测进度（总体进度 + 当前 episode 内进度）。
 
 ---
@@ -195,29 +195,27 @@ python -m deepsignal.cli run_benchmark \
   - 默认 warmup_seconds =60（总仿真时间就是 660s）
   - 并在日志里区分 warmup/episode 阶段
 
-### 5.4 FR-4：逐步日志（每一步记录 5 个指标）
+### 5.4 FR-4：逐步日志（每一步记录 4 个指标）
 
 “一步”的定义（固定一种，避免实现歧义）：
 - 以 `SUMO simulationStep()` 为单位：每个仿真步记录一次（当 `step_length=1.0` 时即每秒一条）。
 
-每个仿真步、每个 `tls_id` 至少记录以下 5 个字段（字段名保持一致，便于后处理）：
+每个仿真步、每个 `tls_id` 至少记录以下 4 个字段（字段名保持一致，便于后处理）：
 - `average_saturation`
 - `average_queue_length`
 - `max_saturation`
 - `max_queue_length`
-- `mean_congestion_index`
 
 字段含义（避免“同名不同义”）：
-- 上述 5 个字段在逐步日志中表示“**截至当前仿真步的累计值（running）**”，即：
+- 上述 4 个字段在逐步日志中表示“**截至当前仿真步的累计值（running）**”，即：
   - `average_*`：从 episode 开始到当前步的平均
   - `max_*`：从 episode 开始到当前步的最大
-  - `mean_congestion_index`：从 episode 开始到当前步，按 `metric_window_seconds` 划分的窗口 CI 的均值（可包含当前未满窗口的部分窗口）
 
 日志落盘格式要求：
 - 建议使用 **CSV 或 JSONL**（方便按行流式写入，文件可很大）
 - 建议路径（可按 episode 分文件，避免单文件过大）：
   - `.sumo-data/runs/<run_id>/logs/<model>/<scenario_id>/<tls_id>/<seed>/step_metrics.csv`
-- 每行至少包含：`model, scenario_id, seed, tls_id, step_index, sim_time` + 上述 5 个指标字段
+- 每行至少包含：`model, scenario_id, seed, tls_id, step_index, sim_time` + 上述 4 个指标字段
 
 ### 5.5 FR-5：终端显示完成进度
 
@@ -242,17 +240,10 @@ python -m deepsignal.cli run_benchmark \
 
 ## 6. 指标口径（与现有实现保持一致，必要时可在此修改并同步代码）
 
-指标定义见 `sumo_test/docs/deepsignal_sumo_mcp_spec.md` 与 `sumo_test/deepsignal/metrics.py`，核心口径如下（单位与常量必须写清）：
+指标定义见 `sumo_test/docs/log/README.md` 与 `sumo_test/deepsignal/metrics.py`，核心口径如下（单位与常量必须写清）：
 
-- 常量：`lane_length=100m`、`avg_vehicle_length=5m`
-- lane 饱和度：`sat = min(n*5/100, 1)`
-- lane 排队长度（米）：`queue_m = halting*5`
-- 每步对 incoming lanes 求均值，得到 tls 的 `avg_saturation` / `avg_queue_m`
-- episode 聚合得到：
-  - `average_saturation / average_queue_length / max_saturation / max_queue_length`
-- CI：
-  - `CI = 0.4*clip(avg_s,1) + 0.3*clip(avg_q/50,1) + 0.3*clip(avg_delay/60,1)`
-  - `mean_congestion_index` 为窗口 CI 的均值
+- 饱和度：按“到达数 + 有效绿灯时间”的方法 B（窗口 `metric_window_seconds`），输出 `average_saturation / max_saturation`
+- 队列长度（m）：用“停止车辆的有效占用长度”求和（`vehicle.length + vehicle.minGap`），并对 incoming lanes 取均值，输出 `average_queue_length / max_queue_length`
 
 ---
 

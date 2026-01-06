@@ -126,6 +126,7 @@ class LLMControllerAdapter(Controller):
     def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
         llm_triggers = 0
         llm_timeouts = 0
+        format_success = 0
         parse_success = 0
         fallback_used = False
         think_time_s = 0.0
@@ -140,6 +141,7 @@ class LLMControllerAdapter(Controller):
                     "controller": "llm_json_schema",
                     "llm_triggers": llm_triggers,
                     "llm_timeouts": llm_timeouts,
+                    "format_success": format_success,
                     "parse_success": parse_success,
                     "fallback_used": fallback_used,
                     "llm_think_time_s": think_time_s,
@@ -171,7 +173,7 @@ class LLMControllerAdapter(Controller):
 
         url = self.model.base_url.rstrip("/") + "/chat/completions"
 
-        think_timeout_s = float(os.getenv("DEEPSIGNAL_LLM_THINK_TIMEOUT_S", "10") or 10)
+        think_timeout_s = float(os.getenv("DEEPSIGNAL_LLM_THINK_TIMEOUT_S", "15") or 15)
         timeout_s = min(float(self.model.timeout_s), think_timeout_s) if self.model.timeout_s else think_timeout_s
 
         for attempt in range(2):
@@ -197,6 +199,7 @@ class LLMControllerAdapter(Controller):
                         "controller": "llm_json_schema",
                         "llm_triggers": llm_triggers,
                         "llm_timeouts": llm_timeouts,
+                        "format_success": format_success,
                         "parse_success": parse_success,
                         "fallback_used": fallback_used,
                         "timeout": True,
@@ -212,6 +215,8 @@ class LLMControllerAdapter(Controller):
             json_text = extract_first_json_object(content) or content
             try:
                 parsed = json.loads(json_text)
+                if isinstance(parsed, dict) and isinstance(parsed.get("actions"), list):
+                    format_success += 1
                 sanitized = self._sanitize_actions(parsed, allowed_tls_ids=allowed_tls_ids, max_actions=1)
                 if sanitized is not None and sanitized.get("actions"):
                     parse_success += 1
@@ -221,6 +226,7 @@ class LLMControllerAdapter(Controller):
                             "controller": "llm_json_schema",
                             "llm_triggers": llm_triggers,
                             "llm_timeouts": llm_timeouts,
+                            "format_success": format_success,
                             "parse_success": parse_success,
                             "fallback_used": fallback_used,
                             "llm_think_time_s": think_time_s,
@@ -243,6 +249,7 @@ class LLMControllerAdapter(Controller):
                         "controller": "llm_json_schema",
                         "llm_triggers": llm_triggers,
                         "llm_timeouts": llm_timeouts,
+                        "format_success": format_success,
                         "parse_success": parse_success,
                         "fallback_used": fallback_used,
                         "llm_think_time_s": think_time_s,
@@ -254,6 +261,7 @@ class LLMControllerAdapter(Controller):
                 "controller": "llm_json_schema",
                 "llm_triggers": llm_triggers,
                 "llm_timeouts": llm_timeouts,
+                "format_success": format_success,
                 "parse_success": parse_success,
                 "fallback_used": fallback_used,
                 "llm_think_time_s": think_time_s,
@@ -357,6 +365,7 @@ class PhaseDurationPromptController(Controller):
     def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
         llm_triggers = 0
         llm_timeouts = 0
+        format_success = 0
         parse_success = 0
         fallback_used = False
         think_time_s = 0.0
@@ -370,6 +379,7 @@ class PhaseDurationPromptController(Controller):
                     "controller": "cn_phase_duration_v1",
                     "llm_triggers": llm_triggers,
                     "llm_timeouts": llm_timeouts,
+                    "format_success": format_success,
                     "parse_success": parse_success,
                     "fallback_used": fallback_used,
                     "llm_think_time_s": think_time_s,
@@ -405,7 +415,7 @@ class PhaseDurationPromptController(Controller):
 
         actions: list[dict[str, Any]] = []
 
-        think_timeout_s = float(os.getenv("DEEPSIGNAL_LLM_THINK_TIMEOUT_S", "10") or 10)
+        think_timeout_s = float(os.getenv("DEEPSIGNAL_LLM_THINK_TIMEOUT_S", "15") or 15)
         timeout_s = min(float(self.model.timeout_s), think_timeout_s) if self.model.timeout_s else think_timeout_s
 
         for tls_id_str in targets:
@@ -456,6 +466,8 @@ class PhaseDurationPromptController(Controller):
                 think_time_s += time.monotonic() - start
 
             parsed = _parse_cn_phase_duration(str(content))
+            if parsed is not None:
+                format_success += 1
             if parsed is None:
                 fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
@@ -496,6 +508,7 @@ class PhaseDurationPromptController(Controller):
                 "controller": "cn_phase_duration_v1",
                 "llm_triggers": llm_triggers,
                 "llm_timeouts": llm_timeouts,
+                "format_success": format_success,
                 "parse_success": parse_success,
                 "fallback_used": fallback_used,
                 "llm_think_time_s": think_time_s,

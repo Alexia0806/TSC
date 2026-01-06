@@ -39,7 +39,6 @@ class StepMetricsLogger:
                 "average_queue_length",
                 "max_saturation",
                 "max_queue_length",
-                "mean_congestion_index",
             ]
         )
 
@@ -65,7 +64,6 @@ class StepMetricsLogger:
                 float(metrics.average_queue_length),
                 float(metrics.max_saturation),
                 float(metrics.max_queue_length),
-                float(metrics.mean_congestion_index),
             ]
         )
         self._rows_since_flush += 1

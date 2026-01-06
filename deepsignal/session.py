@@ -122,6 +122,7 @@ class SumoSession:
         traffic_run_id: str | None = None,
         traffic_model_name: str | None = None,
         traffic_tls_id: str | None = None,
+        tripinfo_output_path: Path | None = None,
         output_dir: Path | None = None,
     ):
         self.scenario = scenario
@@ -133,6 +134,7 @@ class SumoSession:
         self._traffic_run_id = str(traffic_run_id) if traffic_run_id is not None else None
         self._traffic_model_name = str(traffic_model_name) if traffic_model_name is not None else None
         self._traffic_tls_id = str(traffic_tls_id) if traffic_tls_id is not None else None
+        self._tripinfo_output_path = tripinfo_output_path
         self._output_dir = output_dir
 
         self.session_id = f"{scenario.id}_{self.seed}"
@@ -140,6 +142,7 @@ class SumoSession:
         self._tls_lanes: dict[str, list[str]] = {}
         self._tls_phase_counts: dict[str, int] = {}
         self._tls_phase_lanes: dict[str, list[list[str]]] = {}
+        self._tls_controlled_links: dict[str, Any] = {}
         self._tls_last_phase: dict[str, int] = {}
         self._tls_phase_start_time: dict[str, float] = {}
         self._tls_passed_by_phase_window: dict[str, dict[int, int]] = {}
@@ -147,12 +150,80 @@ class SumoSession:
         self._tls_entered_by_lane_last_step: dict[str, dict[str, int]] = {}
         self._tls_green_lanes_last_step: dict[str, set[str]] = {}
         self._collectors: dict[str, TlsMetricsCollector] = {}
+        self._veh_prev_lane_id: dict[str, str] = {}
+        self._lane_length_cache: dict[str, float] = {}
+        self._vehicle_effective_len_cache: dict[str, float] = {}
         self._episode_steps = 0
         self._done = False
         self._episode_arrived_total = 0
         self._episode_departed_total = 0
         self._episode_running_vehicles_sum = 0
         self._episode_running_vehicles_steps = 0
+
+        try:
+            self._queue_speed_threshold_mps = float(os.getenv("DEEPSIGNAL_QUEUE_SPEED_THRESHOLD_MPS", "0.1") or 0.1)
+        except Exception:
+            self._queue_speed_threshold_mps = 0.1
+        if self._queue_speed_threshold_mps < 0:
+            self._queue_speed_threshold_mps = 0.0
+
+        try:
+            self._queue_stopline_distance_m = float(os.getenv("DEEPSIGNAL_QUEUE_STOPLINE_DISTANCE_M", "150") or 150.0)
+        except Exception:
+            self._queue_stopline_distance_m = 150.0
+        if self._queue_stopline_distance_m < 0:
+            self._queue_stopline_distance_m = 0.0
+
+    def _lane_queue_m(self, lane_id: str) -> float:
+        lane_id = str(lane_id)
+        try:
+            vehicle_ids = list(self.conn.lane.getLastStepVehicleIDs(lane_id))
+        except Exception:
+            return 0.0
+        if not vehicle_ids:
+            return 0.0
+
+        lane_length = self._lane_length_cache.get(lane_id)
+        if lane_length is None:
+            try:
+                lane_length = float(self.conn.lane.getLength(lane_id))
+            except Exception:
+                lane_length = 0.0
+            self._lane_length_cache[lane_id] = float(lane_length)
+
+        speed_threshold = float(self._queue_speed_threshold_mps)
+        dist_threshold = float(self._queue_stopline_distance_m)
+
+        total = 0.0
+        for veh_id in vehicle_ids:
+            veh_id = str(veh_id)
+            try:
+                if float(self.conn.vehicle.getSpeed(veh_id)) > speed_threshold:
+                    continue
+            except Exception:
+                continue
+
+            if dist_threshold > 0.0 and lane_length > 0.0:
+                try:
+                    lane_pos = float(self.conn.vehicle.getLanePosition(veh_id))
+                except Exception:
+                    continue
+                dist_to_stopline = float(lane_length) - float(lane_pos)
+                if dist_to_stopline > dist_threshold:
+                    continue
+
+            effective_len = self._vehicle_effective_len_cache.get(veh_id)
+            if effective_len is None:
+                try:
+                    length = float(self.conn.vehicle.getLength(veh_id))
+                    min_gap = float(self.conn.vehicle.getMinGap(veh_id))
+                except Exception:
+                    continue
+                effective_len = float(length) + float(min_gap)
+                self._vehicle_effective_len_cache[veh_id] = float(effective_len)
+            total += float(effective_len)
+
+        return float(total)
 
     @property
     def conn(self) -> traci.Connection:
@@ -211,25 +282,26 @@ class SumoSession:
             "--quit-on-end",
         ]
 
-        output_dir = self._output_dir
-        if output_dir is None:
-            env_dir = str(os.getenv("DEEPSIGNAL_SUMO_OUTPUT_DIR", "") or "").strip()
-            if env_dir:
-                output_dir = Path(env_dir)
-            else:
-                runs_root = str(os.getenv("DEEPSIGNAL_RUNS_ROOT", str(Path(".sumo-data") / "runs")) or "").strip()
-                data_root = Path(runs_root).parent if runs_root else Path(".sumo-data")
-                output_dir = data_root / "sumo-outputs" / str(self.scenario.id) / str(self.seed)
+        tripinfo_path = self._tripinfo_output_path
+        if tripinfo_path is not None:
+            try:
+                tripinfo_path = Path(tripinfo_path).expanduser().absolute()
+            except Exception:
+                tripinfo_path = Path(tripinfo_path)
+            tripinfo_path.parent.mkdir(parents=True, exist_ok=True)
+            sumo_cmd.extend(["--tripinfo-output", str(tripinfo_path)])
 
-        try:
-            output_dir = Path(output_dir).expanduser().resolve()
-        except Exception:
-            output_dir = Path(output_dir).expanduser().absolute()
-        output_dir.mkdir(parents=True, exist_ok=True)
-        prefix = str(output_dir)
-        if not prefix.endswith(os.sep):
-            prefix += os.sep
-        sumo_cmd.extend(["--output-prefix", prefix])
+        output_dir = self._output_dir
+        if output_dir is not None:
+            try:
+                output_dir = Path(output_dir).expanduser().resolve()
+            except Exception:
+                output_dir = Path(output_dir).expanduser().absolute()
+            output_dir.mkdir(parents=True, exist_ok=True)
+            prefix = str(output_dir)
+            if not prefix.endswith(os.sep):
+                prefix += os.sep
+            sumo_cmd.extend(["--output-prefix", prefix])
 
         logger.info("Starting SUMO session {} with {}", self.session_id, " ".join(sumo_cmd))
 
@@ -306,6 +378,7 @@ class SumoSession:
 
     def _init_tls_program_context(self) -> None:
         now = float(self.conn.simulation.getTime())
+        self._veh_prev_lane_id = {}
         for tls_id in self.scenario.tls_targets:
             try:
                 logic = get_tls_program_logics(self.conn.trafficlight, tls_id)[0]
@@ -315,6 +388,7 @@ class SumoSession:
                 logger.warning("failed to read tls {} program logic: {}", tls_id, exc)
                 phases = []
                 controlled = []
+            self._tls_controlled_links[tls_id] = controlled
 
             phase_lanes: list[list[str]] = []
             for phase in phases:
@@ -335,8 +409,20 @@ class SumoSession:
             self._tls_phase_counts[tls_id] = len(phase_lanes)
             self._tls_passed_by_phase_window[tls_id] = {i: 0 for i in range(len(phase_lanes))}
 
-            union_lanes = sorted({lane for lanes in phase_lanes for lane in lanes})
-            self._tls_lane_prev_veh_ids[tls_id] = {lane: set(self.conn.lane.getLastStepVehicleIDs(lane)) for lane in union_lanes}
+            incoming_lanes = sorted(set(self._tls_lanes.get(tls_id) or []))
+            if not incoming_lanes:
+                incoming_lanes = sorted({lane for lanes in phase_lanes for lane in lanes})
+
+            prev_by_lane: dict[str, set[str]] = {}
+            for lane_id in incoming_lanes:
+                try:
+                    ids = set(self.conn.lane.getLastStepVehicleIDs(lane_id))
+                except Exception:
+                    ids = set()
+                prev_by_lane[str(lane_id)] = ids
+                for veh_id in ids:
+                    self._veh_prev_lane_id[str(veh_id)] = str(lane_id)
+            self._tls_lane_prev_veh_ids[tls_id] = prev_by_lane
 
             try:
                 current_phase = int(self.conn.trafficlight.getPhase(tls_id))
@@ -368,7 +454,7 @@ class SumoSession:
                 n = int(self.conn.lane.getLastStepVehicleNumber(lane_id))
                 h = int(self.conn.lane.getLastStepHaltingNumber(lane_id))
                 sat = min((n * AVG_VEHICLE_LENGTH_M) / LANE_LENGTH_M, 1.0)
-                queue_m = h * AVG_VEHICLE_LENGTH_M
+                queue_m = self._lane_queue_m(lane_id)
                 lane_stats.append(
                     {
                         "lane_id": lane_id,
@@ -592,21 +678,16 @@ class SumoSession:
         for tls_id, collector in collectors.items():
             lanes = self._tls_lanes.get(tls_id, [])
             if not lanes:
-                collector.add_step(avg_queue_m=0.0, avg_delay_s=0.0, entered_by_lane=None, green_lanes=None)
+                collector.add_step(avg_queue_m=0.0, entered_by_lane=None, green_lanes=None)
                 self._log_step_metrics(tls_id=tls_id, collector=collector, phase=phase, step_index=step_index)
                 continue
 
             queues = []
-            delays = []
             for lane_id in lanes:
-                h = int(self.conn.lane.getLastStepHaltingNumber(lane_id))
-                queues.append(h * AVG_VEHICLE_LENGTH_M)
-                delays.append(_lane_mean_waiting_time(self.conn, lane_id))
+                queues.append(self._lane_queue_m(lane_id))
             avg_q = sum(queues) / len(queues) if queues else 0.0
-            avg_d = sum(delays) / len(delays) if delays else 0.0
             collector.add_step(
                 avg_queue_m=avg_q,
-                avg_delay_s=avg_d,
                 entered_by_lane=self._tls_entered_by_lane_last_step.get(tls_id),
                 green_lanes=self._tls_green_lanes_last_step.get(tls_id),
             )
@@ -636,7 +717,6 @@ class SumoSession:
         now = float(self.conn.simulation.getTime())
         for tls_id in self.scenario.tls_targets:
             entered_by_lane: dict[str, int] = {}
-            self._tls_green_lanes_last_step[tls_id] = set()
             try:
                 phase_index = int(self.conn.trafficlight.getPhase(tls_id))
             except Exception:  # noqa: BLE001
@@ -648,30 +728,58 @@ class SumoSession:
                 self._tls_last_phase[tls_id] = phase_index
                 self._tls_phase_start_time[tls_id] = now
 
-            phase_lanes = self._tls_phase_lanes.get(tls_id) or []
-            if phase_index < 0 or phase_index >= len(phase_lanes):
-                self._tls_entered_by_lane_last_step[tls_id] = entered_by_lane
-                continue
-            green_lanes = set(phase_lanes[phase_index] or [])
+            green_lanes: set[str] = set()
+            try:
+                state = str(self.conn.trafficlight.getRedYellowGreenState(tls_id) or "")
+                controlled = self._tls_controlled_links.get(tls_id)
+                if controlled is None:
+                    controlled = self.conn.trafficlight.getControlledLinks(tls_id)
+                    self._tls_controlled_links[tls_id] = controlled
+                for link_index, group in enumerate(controlled):
+                    if link_index >= len(state):
+                        break
+                    if state[link_index] not in {"G", "g"}:
+                        continue
+                    for link in group:
+                        if not link or not link[0]:
+                            continue
+                        green_lanes.add(str(link[0]))
+            except Exception:
+                green_lanes = set()
             self._tls_green_lanes_last_step[tls_id] = green_lanes
 
             prev_by_lane = self._tls_lane_prev_veh_ids.setdefault(tls_id, {})
             passed_by_phase = self._tls_passed_by_phase_window.setdefault(tls_id, {})
             passed_by_phase.setdefault(phase_index, 0)
 
+            prev_lane_by_vehicle = self._veh_prev_lane_id
+            next_lane_by_vehicle: dict[str, str] = {}
+            incoming_lanes = list(self._tls_lanes.get(tls_id) or [])
+            if not incoming_lanes:
+                incoming_lanes = list(prev_by_lane.keys())
+            incoming_lanes_set = set(str(l) for l in incoming_lanes)
+
             passed_this_step = 0
-            for lane_id in list(prev_by_lane.keys()):
+            for lane_id in incoming_lanes:
+                lane_id = str(lane_id)
                 try:
                     current_ids = set(self.conn.lane.getLastStepVehicleIDs(lane_id))
                 except Exception:  # noqa: BLE001
                     continue
+                for veh_id in current_ids:
+                    next_lane_by_vehicle[str(veh_id)] = lane_id
                 prev_ids = prev_by_lane.get(lane_id)
                 if prev_ids is None:
-                    prev_by_lane[lane_id] = current_ids
-                    continue
+                    prev_ids = set()
                 entered = current_ids - prev_ids
                 if entered:
-                    entered_by_lane[lane_id] = int(entered_by_lane.get(lane_id, 0)) + len(entered)
+                    arrivals = 0
+                    for veh_id in entered:
+                        prev_lane = prev_lane_by_vehicle.get(str(veh_id))
+                        if prev_lane is None or prev_lane not in incoming_lanes_set:
+                            arrivals += 1
+                    if arrivals:
+                        entered_by_lane[lane_id] = int(entered_by_lane.get(lane_id, 0)) + int(arrivals)
                 departed = prev_ids - current_ids
                 if departed and lane_id in green_lanes:
                     passed_this_step += len(departed)
@@ -679,6 +787,7 @@ class SumoSession:
             if passed_this_step:
                 passed_by_phase[phase_index] = int(passed_by_phase.get(phase_index, 0)) + int(passed_this_step)
             self._tls_entered_by_lane_last_step[tls_id] = entered_by_lane
+            self._veh_prev_lane_id = next_lane_by_vehicle
 
     def get_metrics(self) -> dict[str, TlsEpisodeMetrics]:
         return {tls_id: collector.finish() for tls_id, collector in self._collectors.items()}
