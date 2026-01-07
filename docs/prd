@@ -243,7 +243,7 @@ python -m deepsignal.cli run_benchmark \
 指标定义见 `sumo_test/docs/log/README.md` 与 `sumo_test/deepsignal/metrics.py`，核心口径如下（单位与常量必须写清）：
 
 - 饱和度：按“到达数 + 有效绿灯时间”的方法 B（窗口 `metric_window_seconds`），输出 `average_saturation / max_saturation`
-- 队列长度（m）：用“停止车辆的有效占用长度”求和（`vehicle.length + vehicle.minGap`），并对 incoming lanes 取均值，输出 `average_queue_length / max_queue_length`
+- 队列长度（m）：用“停止线前 D 米范围内、当前步 halting 的车辆集合”按车长求和（若无法获取车长，默认 5m），并对 incoming lanes 求和，输出 `average_queue_length / max_queue_length`
 
 ---
 

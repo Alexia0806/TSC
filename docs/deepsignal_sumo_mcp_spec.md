@@ -136,21 +136,21 @@ episode 汇总：
 - `average_saturation`：episode 内各窗口 `X_int` 的时间加权平均
 - `max_saturation`：episode 内各窗口 `X_int` 的最大值
 
-**排队长度（m）**：用“停止车辆的有效占用长度”求和，而不是固定 `halting*5m`。每秒、每条 incoming lane：
+**排队长度（m）**：用“停止线前 D 米范围内、当前步 halting 的车辆集合”，按车长求和得到队列长度（m）。若无法获取车长，默认 5m。每秒、每条 incoming lane：
 
 - lane 上车辆 ID：`traci.lane.getLastStepVehicleIDs`
 - 排队判定：`traci.vehicle.getSpeed(veh_id) <= v_th`，`v_th = DEEPSIGNAL_QUEUE_SPEED_THRESHOLD_MPS`（默认 0.1）
-- stopline 距离过滤：`dist_to_stopline = lane_length - lanePos <= D`，`D = DEEPSIGNAL_QUEUE_STOPLINE_DISTANCE_M`（默认 150）
-- 有效长度：`effective_len = traci.vehicle.getLength(veh_id) + traci.vehicle.getMinGap(veh_id)`
+- 车长：`traci.vehicle.getLength(veh_id)`（若获取失败，使用默认 5m）
+- stopline 距离过滤：`dist_to_stopline = lane_length - lanePos <= D`，`D = DEEPSIGNAL_QUEUE_STOPLINE_DISTANCE_M`（默认 150；若 D<=0 则不过滤距离）
 
 lane 队列长度：
 \[
-queue_m(t,k)=\sum_{\text{queued veh}} effective\_len
+queue_m(t,k)=\sum_{\text{queued veh}} length(veh)
 \]
 
-路口队列长度（对 incoming lanes 取均值）：
+路口队列长度（对 incoming lanes 求和）：
 \[
-queue_m(t)=\mathrm{mean}_k(queue_m(t,k))
+queue_m(t)=\sum_k queue_m(t,k)
 \]
 
 episode 汇总：

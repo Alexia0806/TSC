@@ -27,3 +27,13 @@ scenarios:
     decision_interval: 10
     metric_window_seconds: 60
     step_length: 1.0
+
+  - id: "chengdu"
+    sumocfg: "chengdu/chengdu.sumocfg"
+    tls_targets:
+      - "J54"
+    warmup_seconds: 60
+    episode_seconds: 3000
+    decision_interval: 10
+    metric_window_seconds: 60
+    step_length: 1.0

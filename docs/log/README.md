@@ -9,7 +9,7 @@
 
 - `run_manifest.json`：本次运行参数与关键阈值（如饱和流率、排队判定阈值等）
 - `control_metrics.csv`：每个 episode 的控制/生成类指标（如 `format_success_rate`、`att_s`）
-- `traffic_step.csv`：逐秒交通统计（吞吐、在网车辆数、饱和度窗口变量等）
+- `traffic_step.csv`：逐秒交通统计（路口通量、在网车辆数、饱和度窗口变量等）
 
 ## 指标定义与采集方法
 
@@ -67,23 +67,20 @@
 
 ### 2) avg_queue / max_queue（排队长度，单位 m）
 
-口径：按“实际排队车辆的有效占用长度”计算队列（m），不是 `halting * 5m`。
+口径：用“停止线前 D 米范围内、当前步 halting 的车辆集合”，按车长求和得到队列长度（m）。若无法获取车长，默认 5m。
 
 **采集变量（每秒、每条 incoming lane）**
 
 - lane 上车辆 ID：`traci.lane.getLastStepVehicleIDs(lane_id)`
 - 速度（判断是否排队/停止）：`traci.vehicle.getSpeed(veh_id)`  
   停止阈值：`speed <= v_th`，`v_th = DEEPSIGNAL_QUEUE_SPEED_THRESHOLD_MPS`（默认 0.1 m/s）
-- 车长与最小车头间距：
-  - `traci.vehicle.getLength(veh_id)`
-  - `traci.vehicle.getMinGap(veh_id)`
-  定义 `effective_len = length + minGap`
-- （强烈建议）stopline 距离过滤：
+- 车长：`traci.vehicle.getLength(veh_id)`（若获取失败，使用默认 5m）
+- stopline 距离过滤：
   - lane 长度：`traci.lane.getLength(lane_id)`
   - 车辆在 lane 上位置：`traci.vehicle.getLanePosition(veh_id)`
   - `dist_to_stopline = lane_length - lanePos`
   - 仅统计 `dist_to_stopline <= D` 的停止车辆  
-    `D = DEEPSIGNAL_QUEUE_STOPLINE_DISTANCE_M`（默认 150 m）
+    `D = DEEPSIGNAL_QUEUE_STOPLINE_DISTANCE_M`（默认 150 m；若 D<=0 则不过滤距离）
 
 **每秒计算**
 
@@ -93,11 +90,11 @@
 
 lane 排队长度（m）：
 
-`queue_m(t, k) = Σ_{veh ∈ queued_k(t)} ( length(veh) + minGap(veh) )`
+`queue_m(t, k) = Σ_{veh ∈ queued_k(t)} length(veh)`
 
-路口本秒排队长度（对 incoming lanes 取均值）：
+路口本秒排队长度（对 incoming lanes 求和）：
 
-`queue_m(t) = mean_k( queue_m(t, k) )`
+`queue_m(t) = Σ_k queue_m(t, k)`
 
 **episode 汇总**
 
@@ -117,7 +114,7 @@ lane 排队长度（m）：
 
 ### 4) ATT_s（平均旅行时间，单位 s）
 
-来源：SUMO `tripinfos.xml`（通过 `--tripinfo-output` 输出），只统计 **已到达车辆**：
+来源：SUMO `tripinfos.xml`（通过 `--tripinfo-output` 输出），只统计 **已到达车辆**，且限定为 **episode 内通过测评路口的车辆**：
 
 - 对每辆车：`travel_time = arrival - depart`
 - `ATT_s = mean(travel_time)`（仅 arrival 存在且 `arrival >= depart` 的车辆）
@@ -127,6 +124,24 @@ lane 排队长度（m）：
 
 - 先在同一 `(model, scenario_id, tls_id)` 下跨 seed 用 `att_n` 做加权平均
 - 再跨路口按 `inc_lanes_count` 加权汇总，并给出 95%CI
+
+### 5) throughput_vps（路口车通量，单位 veh/s）
+
+来源：`control_metrics.csv` 与 `traffic_step.csv`
+
+定义：测评路口（当前 episode 控制的 `tls_id`）的 **停止线通行通量**：
+
+- `passed_total`：episode 内累计“通过停止线”的车辆数  
+  实现口径：对该 `tls_id` 的 incoming lanes，逐秒取 `IDs(t-1) - IDs(t)` 得到离开车辆集合，且仅在该 lane 当前为绿灯时计入（认为离开 incoming lane 即通过停止线）。
+- `throughput_vps = passed_total / episode_elapsed_s`
+
+注意：这不是全网 `simulation.getArrivedNumber()` 的终点到达通量，而是**路口级**通行能力指标，更适合对比信号控制效果。
+
+同时，`traffic_step.csv` / `control_metrics.csv` 里的若干“计数类字段”也按**测评路口**口径统计：
+
+- `arrived` / `arrived_total`：进入该 `tls_id` incoming lanes 的车辆数（已过滤 incoming 内换道）
+- `departed` / `departed_total`：通过停止线的车辆数（incoming lane 在绿灯时离开，且不再出现在任何 incoming lane 上）
+- `total_vehicle` / `mean_total_vehicle`：该 `tls_id` incoming lanes 上的车辆数（不是全网在车数）
 
 ## 加权与 95%CI（model_comparison_weighted）
 

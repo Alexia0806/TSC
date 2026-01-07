@@ -207,7 +207,7 @@ class EpisodeControlStats:
     llm_effectiveness_successes: int = 0
 
 
-def _compute_att_from_tripinfos(path: Path) -> tuple[float, int]:
+def _compute_att_from_tripinfos(path: Path, *, vehicle_filter: set[str] | None = None) -> tuple[float, int]:
     try:
         if not path.exists():
             return 0.0, 0
@@ -216,6 +216,11 @@ def _compute_att_from_tripinfos(path: Path) -> tuple[float, int]:
         for _, elem in ET.iterparse(path, events=("end",)):
             if elem.tag != "tripinfo":
                 continue
+            if vehicle_filter is not None:
+                vid = str(elem.get("id") or "").strip()
+                if not vid or vid not in vehicle_filter:
+                    elem.clear()
+                    continue
             try:
                 depart = float(elem.get("depart") or "")
                 arrival = float(elem.get("arrival") or "")
@@ -410,7 +415,10 @@ def run_benchmark(
                                     "yes",
                                     "y",
                                 }
-                                att_s, att_n = _compute_att_from_tripinfos(tripinfo_path)
+                                att_s, att_n = _compute_att_from_tripinfos(
+                                    tripinfo_path,
+                                    vehicle_filter=session.tls_passed_vehicle_ids(str(tls_id)),
+                                )
                                 if not keep_tripinfos:
                                     try:
                                         tripinfo_path.unlink(missing_ok=True)
@@ -483,8 +491,8 @@ def run_benchmark(
                                             scenario_id=scenario.id,
                                             seed=seed,
                                             tls_id=str(tls_id),
-                                            throughput_vps=float(session.episode_throughput_vps),
-                                            mean_total_vehicle=float(session.episode_mean_running_vehicles),
+                                            throughput_vps=float(session.tls_throughput_vps(str(tls_id))),
+                                            mean_total_vehicle=float(session.tls_mean_running_vehicles(str(tls_id))),
                                             att_s=float(att_s),
                                             att_n=int(att_n),
                                             format_success_rate=float(format_success_rate),
@@ -510,8 +518,8 @@ def run_benchmark(
                                             llm_apply_successes=int(episode_stats.llm_apply_successes),
                                             llm_effectiveness_attempts=int(episode_stats.llm_effectiveness_attempts),
                                             llm_effectiveness_successes=int(episode_stats.llm_effectiveness_successes),
-                                            arrived_total=int(session.episode_arrived_total),
-                                            departed_total=int(session.episode_departed_total),
+                                            arrived_total=int(session.tls_entered_total(str(tls_id))),
+                                            departed_total=int(session.tls_passed_total(str(tls_id))),
                                             episode_elapsed_s=float(session.episode_elapsed_s),
                                         )
                                     except Exception as exc:  # noqa: BLE001
@@ -849,9 +857,13 @@ def _build_manifest(run_id: str, scenario_cfg: ScenariosConfig, model_cfg: Model
             "lane_length_m": LANE_LENGTH_M,
             "avg_vehicle_length_m": AVG_VEHICLE_LENGTH_M,
             "queue": {
+                "unit": "m",
                 "speed_threshold_mps": float(queue_speed_threshold_mps),
                 "stopline_distance_m": float(queue_stopline_distance_m),
-                "effective_vehicle_length_m": "vehicle.length + vehicle.minGap",
+                "vehicle_length_source": "traci.vehicle.getLength(veh_id)",
+                "default_vehicle_length_m": float(AVG_VEHICLE_LENGTH_M),
+                "aggregation": "sum_over_incoming_lanes",
+                "method": "sum(length_m) for halting_in_range vehicles (speed<=threshold and dist_to_stopline<=D)",
             },
             "saturation": {
                 "flow_vphpl": SAT_FLOW_VPHPL,

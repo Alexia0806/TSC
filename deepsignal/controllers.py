@@ -416,8 +416,14 @@ class LLMControllerAdapter(Controller):
             "State:",
         ]
         for tls_id, info in tls.items():
-            lines.append(f"- {tls_id}: phase={info.get('phase')} avg_saturation={info.get('avg_saturation'):.4f} "
-                         f"avg_queue_m={info.get('avg_queue_m'):.2f} avg_delay_s={info.get('avg_delay_s'):.2f}")
+            avg_saturation = float(info.get("avg_saturation") or 0.0)
+            avg_queue_m = float(info.get("avg_queue_m") or 0.0)
+            avg_delay_s = float(info.get("avg_delay_s") or 0.0)
+            avg_halting_in_range = float(info.get("avg_halting_in_range") or 0.0)
+            lines.append(
+                f"- {tls_id}: phase={info.get('phase')} avg_saturation={avg_saturation:.4f} "
+                f"avg_queue_m={avg_queue_m:.2f} avg_halting_in_range={avg_halting_in_range:.2f} avg_delay_s={avg_delay_s:.2f}"
+            )
         return "\n".join(lines)
 
 
