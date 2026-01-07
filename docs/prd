@@ -13,7 +13,7 @@
 - `cologne8`：3 个信号灯
 - `ingolstadt21`：7 个信号灯
 
-评测希望更短（每次 600s）并且要能输出**逐步日志**，方便定位模型控制行为对指标的影响。
+评测希望时长统一为 1800s，并且要能输出**逐步日志**，方便定位模型控制行为对指标的影响。
 
 ---
 
@@ -38,7 +38,7 @@
 
 1. 使用两个 SUMO 场景：`cologne8`、`ingolstadt21`（见第 4 节）。
 2. 固定评测 10 个信号灯（3+7），并能定位它们在 `*.net.xml` 中对应的“具体路口”（junction 信息）。
-3. 每次评测仿真时长改为 **600s**（是否包含 warmup 见第 5.3）。
+3. 每次评测仿真时长改为 **1800s**（是否包含 warmup 见第 5.3）。
 4. 记录**逐步日志**：每一步都记录 4 个指标（`average_saturation / average_queue_length / max_saturation / max_queue_length`）。
 5. 终端实时显示评测进度（总体进度 + 当前 episode 内进度）。
 
@@ -81,7 +81,7 @@ scenarios_root（场景根目录）：
 
 并从 `sumo_test/` 目录执行 CLI（这样 `import deepsignal...` 能正常工作）。
 
-最小 `scenarios.yaml`（本次只跑 2 个场景 + 固定 tls_targets + 600s episode）：
+最小 `scenarios.yaml`（本次只跑 2 个场景 + 固定 tls_targets + 1800s episode）：
 
 ```yaml
 scenarios_root: "sumo-scenarios-main"
@@ -92,8 +92,8 @@ scenarios:
       - "26110729"
       - "247379907"
       - "cluster_1098574052_1098574061_247379905"
-    warmup_seconds: 0
-    episode_seconds: 600
+    warmup_seconds: 200
+    episode_seconds: 1800
     decision_interval: 10
     metric_window_seconds: 60
     step_length: 1.0
@@ -108,8 +108,8 @@ scenarios:
       - "cluster_274083968_cluster_1200364014_1200364088"
       - "30624898"
       - "30503246"
-    warmup_seconds: 0
-    episode_seconds: 600
+    warmup_seconds: 200
+    episode_seconds: 1800
     decision_interval: 10
     metric_window_seconds: 60
     step_length: 1.0
@@ -185,14 +185,14 @@ python -m deepsignal.cli run_benchmark \
 - 放宽现有 “长度必须为 3” 的限制：`tls_targets` 只要 **非空**即可（长度 ≥ 1）。
 - 所有控制、状态、指标统计都以 `tls_targets` 为准（列表里有多少个就控制/统计多少个）。
 
-### 5.3 FR-3：每次评测仿真时长改为 600s
+### 5.3 FR-3：每次评测仿真时长改为 1800s
 
 目标：把单次 episode 的仿真时长改短，便于快速迭代。
 
 明确口径（避免歧义）：
-- **episode_seconds = 600**
+- **episode_seconds = 1800**
 - warmup：
-  - 默认 warmup_seconds =60（总仿真时间就是 660s）
+  - 默认 warmup_seconds =200（总仿真时间就是 2000s）
   - 并在日志里区分 warmup/episode 阶段
 
 ### 5.4 FR-4：逐步日志（每一步记录 4 个指标）
@@ -222,7 +222,7 @@ python -m deepsignal.cli run_benchmark \
 要求：
 - 运行 `run_benchmark` 时，终端至少显示：
   - 总体进度：已完成 episode 数 / 总 episode 数（models×Σlen(tls_targets)×seeds）
-  - 当前 episode 进度：已完成仿真秒数 / 600s（或百分比）
+  - 当前 episode 进度：已完成仿真秒数 / 1800s（或百分比）
   - 当前正在跑的：`model / scenario_id / tls_id / seed`
 
 ### 5.6 FR-6：保持原有汇总输出，并新增日志/定位输出
@@ -261,8 +261,8 @@ python -m deepsignal.cli run_benchmark \
 ## 8. 验收标准（可执行、可验证）
 
 1. 配置 `scenarios.yaml` 仅包含 `cologne8` 与 `ingolstadt21`，并写入上述 10 个 `tls_targets`，能成功跑通 `run_benchmark`。
-2. 单次 episode 时长为 600s（或按配置），终端能看到进度更新。
-3. 每个 episode 都会生成逐步日志文件，行数约为 `episode_steps × tls_targets数量`（`step_length=1.0` 时约 600×(3 或 7)）。
+2. 单次 episode 时长为 1800s（或按配置），终端能看到进度更新。
+3. 每个 episode 都会生成逐步日志文件，行数约为 `episode_steps × tls_targets数量`（`step_length=1.0` 时约 1800×(3 或 7)）。
 4. `tls_locations.json` 能覆盖 10 个 tls_id，并能在输出里看到对应 junction 的 id 与坐标。
 5. 汇总输出 `scenario_tls_metrics.json` 里，每个 scenario 的 tls 数量分别为 3 与 7（与配置一致）。
 

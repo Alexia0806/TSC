@@ -64,7 +64,7 @@
 
 ### 2.3 自动挑选 3 个路口（一次性生成并固化）
 实现一个工具脚本（或 runner 的一个模式）用于**自动挑选**：
-- 对每个场景先 warmup 跑一小段（例如 600s）
+- 对每个场景先 warmup 跑一小段（例如 200s）
 - 对每个 tls 粗算拥堵程度（可用简化 CI 或平均排队/延误）
 - 按拥堵程度取 Top-3 tls，写入配置文件（固化白名单，保证复现）
 
@@ -241,8 +241,8 @@ scenarios:
     split: "holdout"
     tls_targets: ["tls_001", "tls_017", "tls_103"]
     tls_others_policy: "keep_sumo"
-    warmup_seconds: 10
-    episode_seconds: 90
+    warmup_seconds: 200
+    episode_seconds: 1800
     decision_interval: 10
     metric_window_seconds: 60
 ```

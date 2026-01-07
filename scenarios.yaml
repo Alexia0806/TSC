@@ -6,8 +6,8 @@ scenarios:
       - "26110729"
       - "247379907"
       - "cluster_1098574052_1098574061_247379905"
-    warmup_seconds: 60
-    episode_seconds: 3000
+    warmup_seconds: 200
+    episode_seconds: 1800
     decision_interval: 10
     metric_window_seconds: 60
     step_length: 1.0
@@ -22,8 +22,8 @@ scenarios:
       - "cluster_274083968_cluster_1200364014_1200364088"
       - "30624898"
       - "30503246"
-    warmup_seconds: 60
-    episode_seconds: 3000
+    warmup_seconds: 200
+    episode_seconds: 1800
     decision_interval: 10
     metric_window_seconds: 60
     step_length: 1.0
@@ -32,8 +32,8 @@ scenarios:
     sumocfg: "chengdu/chengdu.sumocfg"
     tls_targets:
       - "J54"
-    warmup_seconds: 60
-    episode_seconds: 3000
+    warmup_seconds: 200
+    episode_seconds: 1800
     decision_interval: 10
     metric_window_seconds: 60
     step_length: 1.0
