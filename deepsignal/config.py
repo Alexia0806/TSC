@@ -70,12 +70,14 @@ class ModelSpec:
     def validate(self) -> None:
         if not self.name:
             raise ValueError("model.name must be non-empty (or omit it and let it default from model_id/algo)")
-        if self.provider not in {"lmstudio", "baseline"}:
-            raise ValueError(f"model[{self.name}].provider must be lmstudio or baseline (got {self.provider})")
+        if self.provider not in {"lmstudio", "baseline", "local_safetensors"}:
+            raise ValueError(f"model[{self.name}].provider must be lmstudio, baseline, or local_safetensors (got {self.provider})")
         if self.provider == "lmstudio" and not self.model_id:
             raise ValueError(f"model[{self.name}].model_id is required for provider=lmstudio")
         if self.provider == "baseline" and not self.algo:
             raise ValueError(f"model[{self.name}].algo is required for provider=baseline")
+        if self.provider == "local_safetensors" and not self.model_id:
+            raise ValueError(f"model[{self.name}].model_id is required for provider=local_safetensors (as path)")
 
 
 @dataclass

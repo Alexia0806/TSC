@@ -1,0 +1,9 @@
+models:
+  - name: "LightGPT-8B-Llama3"
+    provider: "local_safetensors"
+    model_id: "/Volumes/ext/data/LightGPT-8B-Llama3"
+    params:
+      temperature: 0.7
+      max_tokens: 256
+      timeout_s: 15.0
+      prompt_style: "cn_phase_duration_v1"

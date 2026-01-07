@@ -24,6 +24,7 @@ from deepsignal.controllers import (
     FixedTimeController,
     LLMControllerAdapter,
     LMStudioModel,
+    LocalSafetensorsModel,
     MaxPressureController,
     PhaseDurationPromptController,
 )
@@ -524,6 +525,7 @@ def run_benchmark(
                                             "tls_id": str(tls_id),
                                             "seed": int(seed),
                                             "llm_think_time_s": float(episode_stats.llm_think_time_s),
+                                            "llm_triggers": int(episode_stats.llm_triggers),
                                             "wall_time_s": float(wall_s),
                                         }
                                     )
@@ -566,8 +568,11 @@ def run_benchmark(
         try:
             with timing_csv_path.open("w", newline="", encoding="utf-8") as fp:
                 writer = csv.writer(fp)
-                writer.writerow(["run_id", "model", "scenario_id", "tls_id", "seed", "llm_think_time_s", "wall_time_s"])
+                writer.writerow(["run_id", "model", "scenario_id", "tls_id", "seed", "llm_think_time_s", "avg_think_time_s", "wall_time_s"])
                 for row in timing_rows:
+                    think_s = float(row.get("llm_think_time_s", 0.0) or 0.0)
+                    triggers = int(row.get("llm_triggers", 0) or 0)
+                    avg_think = think_s / triggers if triggers > 0 else 0.0
                     writer.writerow(
                         [
                             str(run_id),
@@ -575,7 +580,8 @@ def run_benchmark(
                             str(row.get("scenario_id", "")),
                             str(row.get("tls_id", "")),
                             int(row.get("seed", 0) or 0),
-                            float(row.get("llm_think_time_s", 0.0) or 0.0),
+                            think_s,
+                            avg_think,
                             float(row.get("wall_time_s", 0.0) or 0.0),
                         ]
                     )
@@ -586,13 +592,16 @@ def run_benchmark(
         try:
             lines = [
                 "[timing] per-episode durations (this run only)",
-                "| model | scenario | tls | seed | llm_think_s | wall_s |",
-                "|---|---|---|---:|---:|---:|",
+                "| model | scenario | tls | seed | llm_think_s | avg_think_s | wall_s |",
+                "|---|---|---|---:|---:|---:|---:|",
             ]
             for row in timing_rows:
+                think_s = float(row.get("llm_think_time_s", 0.0) or 0.0)
+                triggers = int(row.get("llm_triggers", 0) or 0)
+                avg_think = think_s / triggers if triggers > 0 else 0.0
                 lines.append(
                     f"| {row.get('model','')} | {row.get('scenario_id','')} | {row.get('tls_id','')} | "
-                    f"{int(row.get('seed', 0))} | {float(row.get('llm_think_time_s', 0.0)):.3f} | "
+                    f"{int(row.get('seed', 0))} | {think_s:.3f} | {avg_think:.3f} | "
                     f"{float(row.get('wall_time_s', 0.0)):.3f} |"
                 )
             timing_md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -600,13 +609,16 @@ def run_benchmark(
             logger.warning("failed to write timing.md in {}: {}", out_dir, exc)
 
         print("\n[timing] per-episode durations (this run only)")
-        print("| model | scenario | tls | seed | llm_think_s | wall_s |")
-        print("|---|---|---|---:|---:|---:|")
+        print("| model | scenario | tls | seed | llm_think_s | avg_think_s | wall_s |")
+        print("|---|---|---|---:|---:|---:|---:|")
         for row in timing_rows:
             try:
+                think_s = float(row.get("llm_think_time_s", 0.0) or 0.0)
+                triggers = int(row.get("llm_triggers", 0) or 0)
+                avg_think = think_s / triggers if triggers > 0 else 0.0
                 print(
                     f"| {row.get('model','')} | {row.get('scenario_id','')} | {row.get('tls_id','')} | "
-                    f"{int(row.get('seed', 0))} | {float(row.get('llm_think_time_s', 0.0)):.3f} | "
+                    f"{int(row.get('seed', 0))} | {think_s:.3f} | {avg_think:.3f} | "
                     f"{float(row.get('wall_time_s', 0.0)):.3f} |"
                 )
             except Exception:
@@ -632,6 +644,18 @@ def _make_controller(model_cfg: ModelsConfig, model, *, fallback):  # noqa: ANN0
         if prompt_style in {"cn_phase_duration_v1", "phase_duration_cn"}:
             return PhaseDurationPromptController(lm_model, fallback=fallback)
         return LLMControllerAdapter(lm_model, fallback=fallback)
+    if model.provider == "local_safetensors":
+        params = model.params or {}
+        prompt_style = str(params.get("prompt_style") or "").strip().lower()
+        local_model = LocalSafetensorsModel(
+            model_path=model.model_id,
+            temperature=float(params.get("temperature", 0.0)),
+            max_tokens=int(params.get("max_tokens", 256)),
+            device="mps"
+        )
+        if prompt_style in {"cn_phase_duration_v1", "phase_duration_cn"}:
+            return PhaseDurationPromptController(local_model, fallback=fallback)
+        return LLMControllerAdapter(local_model, fallback=fallback)
     return fallback
 
 

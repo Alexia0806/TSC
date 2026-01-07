@@ -117,8 +117,87 @@ class LMStudioModel:
     timeout_s: float = 180.0
 
 
+@dataclass
+class LocalSafetensorsModel:
+    model_path: str
+    temperature: float = 0.0
+    max_tokens: int = 256
+    device: str = "mps"  # Default to Apple Silicon GPU
+
+
+class LocalLLMManager:
+    _instance = None
+    _model = None
+    _tokenizer = None
+    _current_path = None
+
+    @classmethod
+    def get_instance(cls):
+        if cls._instance is None:
+            cls._instance = cls()
+        return cls._instance
+
+    def generate(self, model_config: LocalSafetensorsModel, messages: list[dict[str, str]], json_schema: dict | None = None) -> str:
+        # Lazy import
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        import torch
+
+        if self._model is None or self._current_path != model_config.model_path:
+            logger.info(f"Loading local model from {model_config.model_path}...")
+            self._tokenizer = AutoTokenizer.from_pretrained(model_config.model_path)
+            self._model = AutoModelForCausalLM.from_pretrained(
+                model_config.model_path,
+                device_map=model_config.device,
+                torch_dtype=torch.float16,
+                use_safetensors=True
+            )
+            self._current_path = model_config.model_path
+            logger.info("Model loaded successfully.")
+
+        # Prepare prompt
+        try:
+            prompt = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        except Exception:
+            # Fallback if chat template is not available
+            prompt = ""
+            for msg in messages:
+                role = msg.get("role", "")
+                content = msg.get("content", "")
+                if role == "system":
+                    prompt += f"System: {content}\n"
+                elif role == "user":
+                    prompt += f"User: {content}\n"
+                elif role == "assistant":
+                    prompt += f"Assistant: {content}\n"
+            prompt += "Assistant: "
+
+        inputs = self._tokenizer(prompt, return_tensors="pt").to(model_config.device)
+        
+        # Generation args
+        gen_kwargs = {
+            "max_new_tokens": model_config.max_tokens,
+            "do_sample": model_config.temperature > 0,
+            "pad_token_id": self._tokenizer.eos_token_id,
+        }
+        if model_config.temperature > 0:
+            gen_kwargs["temperature"] = model_config.temperature
+
+        with torch.no_grad():
+            outputs = self._model.generate(**inputs, **gen_kwargs)
+        
+        response = self._tokenizer.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_tokens=True)
+        # Strip markdown fences if present
+        response = response.strip()
+        if response.startswith("```"):
+            response = response.split("\n", 1)[-1]
+            if response.endswith("```"):
+                response = response.rsplit("```", 1)[0]
+        return response.strip()
+
+
+
 class LLMControllerAdapter(Controller):
-    def __init__(self, model: LMStudioModel, *, fallback: Controller | None = None):
+    def __init__(self, model: LMStudioModel | LocalSafetensorsModel, *, fallback: Controller | None = None):
         self.model = model
         self.fallback = fallback
         self._cursor = 0
@@ -150,40 +229,50 @@ class LLMControllerAdapter(Controller):
         target_tls_id = self._pick_tls_id(allowed_tls_ids)
         allowed_tls_ids = [target_tls_id] if target_tls_id else []
         prompt = self._build_prompt(state, allowed_tls_ids=allowed_tls_ids)
-        payload = {
-            "model": self.model.model_id,
-            "temperature": float(self.model.temperature),
-            "max_tokens": int(self.model.max_tokens),
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "tls_actions",
-                    "schema": _build_tls_actions_json_schema(allowed_tls_ids=allowed_tls_ids),
-                    "strict": True,
-                },
+        
+        messages = [
+            {
+                "role": "system",
+                "content": "You are a traffic signal controller. Output STRICT JSON only. No extra text.",
             },
-            "messages": [
-                {
-                    "role": "system",
-                    "content": "You are a traffic signal controller. Output STRICT JSON only. No extra text.",
-                },
-                {"role": "user", "content": prompt},
-            ],
-        }
-
-        url = self.model.base_url.rstrip("/") + "/chat/completions"
+            {"role": "user", "content": prompt},
+        ]
+        
+        json_schema = None
+        if isinstance(self.model, LMStudioModel):
+             json_schema = {
+                "name": "tls_actions",
+                "schema": _build_tls_actions_json_schema(allowed_tls_ids=allowed_tls_ids),
+                "strict": True,
+            }
 
         think_timeout_s = float(os.getenv("DEEPSIGNAL_LLM_THINK_TIMEOUT_S", "15") or 15)
-        timeout_s = min(float(self.model.timeout_s), think_timeout_s) if self.model.timeout_s else think_timeout_s
+        # For local model, we don't strictly enforce timeout in the same way yet, or use the config
+        timeout_s = min(float(self.model.timeout_s), think_timeout_s) if getattr(self.model, "timeout_s", None) else think_timeout_s
 
         for attempt in range(2):
             llm_triggers += 1
             start = time.monotonic()
+            content = ""
             try:
-                resp = requests.post(url, json=payload, timeout=timeout_s)
-                resp.raise_for_status()
-                data = resp.json()
-                content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+                if isinstance(self.model, LocalSafetensorsModel):
+                    content = LocalLLMManager.get_instance().generate(self.model, messages)
+                else:
+                    payload = {
+                        "model": self.model.model_id,
+                        "temperature": float(self.model.temperature),
+                        "max_tokens": int(self.model.max_tokens),
+                        "response_format": {
+                            "type": "json_schema",
+                            "json_schema": json_schema,
+                        },
+                        "messages": messages,
+                    }
+                    url = self.model.base_url.rstrip("/") + "/chat/completions"
+                    resp = requests.post(url, json=payload, timeout=timeout_s)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
             except requests.exceptions.Timeout:
                 think_time_s += time.monotonic() - start
                 llm_timeouts += 1
@@ -358,7 +447,7 @@ def _parse_cn_phase_duration(text: str) -> tuple[int, int] | None:
 
 
 class PhaseDurationPromptController(Controller):
-    def __init__(self, model: LMStudioModel, *, fallback: Controller | None = None):
+    def __init__(self, model: LMStudioModel | LocalSafetensorsModel, *, fallback: Controller | None = None):
         self.model = model
         self.fallback = fallback
 
@@ -416,7 +505,8 @@ class PhaseDurationPromptController(Controller):
         actions: list[dict[str, Any]] = []
 
         think_timeout_s = float(os.getenv("DEEPSIGNAL_LLM_THINK_TIMEOUT_S", "15") or 15)
-        timeout_s = min(float(self.model.timeout_s), think_timeout_s) if self.model.timeout_s else think_timeout_s
+        # For local model, we don't strictly enforce timeout in the same way yet, or use the config
+        timeout_s = min(float(self.model.timeout_s), think_timeout_s) if getattr(self.model, "timeout_s", None) else think_timeout_s
 
         for tls_id_str in targets:
             scenario_desc, state_desc, phase_count, selectable_phases = session.get_tls_prompt_context(tls_id_str)
@@ -431,24 +521,29 @@ class PhaseDurationPromptController(Controller):
                 f"交通场景：\n{scenario_desc}\n\n交通状态：\n{state_desc}\n"
             )
 
-            url = self.model.base_url.rstrip("/") + "/chat/completions"
-            payload = {
-                "model": self.model.model_id,
-                "temperature": float(self.model.temperature),
-                "max_tokens": int(self.model.max_tokens),
-                "messages": [
-                    {"role": "system", "content": CN_PHASE_DURATION_SYSTEM_PROMPT},
-                    {"role": "user", "content": user_prompt},
-                ],
-            }
+            messages = [
+                {"role": "system", "content": CN_PHASE_DURATION_SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ]
 
             try:
                 llm_triggers += 1
                 start = time.monotonic()
-                resp = requests.post(url, json=payload, timeout=timeout_s)
-                resp.raise_for_status()
-                data = resp.json()
-                content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+                content = ""
+                if isinstance(self.model, LocalSafetensorsModel):
+                    content = LocalLLMManager.get_instance().generate(self.model, messages)
+                else:
+                    url = self.model.base_url.rstrip("/") + "/chat/completions"
+                    payload = {
+                        "model": self.model.model_id,
+                        "temperature": float(self.model.temperature),
+                        "max_tokens": int(self.model.max_tokens),
+                        "messages": messages,
+                    }
+                    resp = requests.post(url, json=payload, timeout=timeout_s)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    content = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
             except requests.exceptions.Timeout as exc:
                 think_time_s += time.monotonic() - start
                 llm_timeouts += 1
@@ -469,6 +564,7 @@ class PhaseDurationPromptController(Controller):
             if parsed is not None:
                 format_success += 1
             if parsed is None:
+                logger.warning(f"PhaseDuration parse failed for tls {tls_id_str}. Content: {content!r}")
                 fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
