@@ -13,6 +13,8 @@ from xml.etree import ElementTree as ET
 from loguru import logger
 
 from deepsignal.config import (
+    DEFAULT_EPISODE_SECONDS,
+    DEFAULT_WARMUP_SECONDS,
     ModelsConfig,
     ScenarioSpec,
     ScenariosConfig,
@@ -250,6 +252,9 @@ def run_benchmark(
     save_by_seed: bool = False,
 ) -> Path:
     scenario_cfg = load_scenarios_config(scenarios_path)
+    for scenario in scenario_cfg.scenarios:
+        scenario.warmup_seconds = int(DEFAULT_WARMUP_SECONDS)
+        scenario.episode_seconds = int(DEFAULT_EPISODE_SECONDS)
     model_cfg = load_models_config(models_path)
     seed_list = _iter_seeds(seeds)
 
