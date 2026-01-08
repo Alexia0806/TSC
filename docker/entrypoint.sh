@@ -118,6 +118,18 @@ export DEEPSIGNAL_RUNS_ROOT="${DEEPSIGNAL_RUNS_ROOT:-${SUMO_DATA_DIR}/runs}"
 
 cd "${APP_HOME}"
 
+# Auto-start SUMO GUI if enabled
+if [[ "${SUMO_AUTO_START_GUI:-0}" == "1" && -n "${DISPLAY:-}" ]]; then
+  SUMO_CONFIG="${SUMO_CONFIG_FILE:-/srv/client/config/osm.sumocfg}"
+  if [[ -f "${SUMO_CONFIG}" ]]; then
+    echo "[SUMO MCP] Auto-starting SUMO GUI with config: ${SUMO_CONFIG}"
+    sumo-gui -c "${SUMO_CONFIG}" >/tmp/sumo-gui.log 2>&1 &
+    sleep 2
+  else
+    echo "[SUMO MCP] Warning: SUMO config not found: ${SUMO_CONFIG}" >&2
+  fi
+fi
+
 if [[ $# -gt 0 ]]; then
   exec "$@"
 fi

@@ -29,11 +29,12 @@ HOST_DATA_DIR="${SUMO_CLIENT_DATA_DIR:-${ROOT_DIR}/.sumo-data}"
 HOST_SCENARIOS_DIR="${SUMO_SCENARIOS_DIR:-${ROOT_DIR}/sumo-scenarios-main}"
 SCENARIOS_READONLY="${SCENARIOS_READONLY:-0}"
 
+# 默认配置：自动运行benchmark评测
 AUTO_BENCHMARK="${AUTO_BENCHMARK:-1}"
 AUTO_SELECT_TARGETS="${AUTO_SELECT_TARGETS:-1}"
 BENCHMARK_SEEDS="${BENCHMARK_SEEDS:-0}"
 BENCHMARK_RUN_ID="${BENCHMARK_RUN_ID:-}"
-BENCHMARK_GUI="${BENCHMARK_GUI:-}"
+BENCHMARK_GUI="${BENCHMARK_GUI:-1}"
 BENCHMARK_SAVE_BY_SEED="${BENCHMARK_SAVE_BY_SEED:-0}"
 BENCHMARK_SCENARIOS_PATH="${BENCHMARK_SCENARIOS_PATH:-/srv/sumo-data/config/scenarios.yaml}"
 BENCHMARK_MODELS_PATH="${BENCHMARK_MODELS_PATH:-/srv/sumo-data/config/models.yaml}"
@@ -43,25 +44,26 @@ BENCHMARK_LOG_DIR="${BENCHMARK_LOG_DIR:-${HOST_DATA_DIR}/logs}"
 BENCHMARK_LOG_FILE="${BENCHMARK_LOG_FILE:-}"
 BENCHMARK_LOG_TO_FILE="${BENCHMARK_LOG_TO_FILE:-0}"
 
-if [[ -z "${BENCHMARK_GUI}" ]]; then
-  # Default to headless to avoid common XQuartz/GLX errors on macOS.
-  # If you need SUMO GUI, run with: BENCHMARK_GUI=1 ./publish.sh
-  BENCHMARK_GUI="0"
+# 强制使用XQuartz GUI后端（macOS）
+GUI_BACKEND="${GUI_BACKEND:-xquartz}"
+
+# 在启动前先清理旧容器（提前执行，避免端口占用）
+if [[ "${STOP_EXISTING}" == "1" ]]; then
+  existing="$(docker ps -a --filter "name=^/${CONTAINER_NAME}$" --format '{{.Names}}' 2>/dev/null || true)"
+  if [[ -n "${existing}" ]]; then
+    echo "[publish] removing existing container ${CONTAINER_NAME}"
+    docker rm -f "${CONTAINER_NAME}" 2>/dev/null || true
+  fi
 fi
 
 if [[ "${HOST_OS}" == "Darwin" ]]; then
   if [[ "${RUN_ARGS}" != *"SUMO_GUI="* ]]; then
     RUN_ARGS+=" -e SUMO_GUI=1"
   fi
-
-  GUI_BACKEND="${GUI_BACKEND:-${SUMO_GUI_BACKEND:-}}"
-  if [[ -z "${GUI_BACKEND}" ]]; then
-    if [[ "${BENCHMARK_GUI}" == "1" ]]; then
-      # On macOS, XQuartz+GLX is often unstable (花屏/GLXBadContext). Prefer VNC.
-      GUI_BACKEND="vnc"
-    else
-      GUI_BACKEND="xquartz"
-    fi
+  
+  # Auto-start SUMO GUI on container startup
+  if [[ "${RUN_ARGS}" != *"SUMO_AUTO_START_GUI="* ]]; then
+    RUN_ARGS+=" -e SUMO_AUTO_START_GUI=1"
   fi
 
   if [[ "${GUI_BACKEND}" == "xquartz" ]]; then
@@ -192,12 +194,6 @@ if [[ "${RUN}" == "1" ]]; then
       scenario_mount="${scenario_mount}:ro"
     fi
     RUN_ARGS+=" -v ${scenario_mount}"
-  fi
-
-  existing="$(docker ps -a --filter "name=^/${CONTAINER_NAME}$" --format '{{.Names}}')"
-  if [[ -n "${existing}" && "${STOP_EXISTING}" == "1" ]]; then
-    echo "[publish] removing existing container ${CONTAINER_NAME}"
-    docker rm -f "${CONTAINER_NAME}"
   fi
 
   run_flags=()
