@@ -728,6 +728,13 @@ class SumoSession:
                         sat = collector.saturation_snapshot() or {}
                 except Exception:
                     sat = {}
+                try:
+                    state = self.get_state()
+                    tls_state = state.get("tls", {}).get(str(self._traffic_tls_id), {})
+                    avg_halting_in_range = float(tls_state.get("avg_halting_in_range", 0.0) or 0.0)
+                except Exception:
+                    avg_halting_in_range = 0.0
+
                 self._traffic_logger.log_step(
                     run_id=self._traffic_run_id,
                     model_name=self._traffic_model_name,
@@ -750,6 +757,7 @@ class SumoSession:
                     sat_green_ratio_mean=float(sat.get("sat_green_ratio_mean", 0.0) or 0.0),
                     sat_x_int=float(sat.get("sat_x_int", 0.0) or 0.0),
                     sat_x_max_lane=float(sat.get("sat_x_max_lane", 0.0) or 0.0),
+                    halting_in_range=avg_halting_in_range,
                 )
             if episode_total_steps > 0 and self._episode_steps >= episode_total_steps:
                 self._done = True

@@ -38,6 +38,7 @@ class TrafficStepLogger:
                     "sat_green_ratio_mean",
                     "sat_x_int",
                     "sat_x_max_lane",
+                    "halting_in_range",
                 ]
             )
 
@@ -65,6 +66,7 @@ class TrafficStepLogger:
         sat_green_ratio_mean: float,
         sat_x_int: float,
         sat_x_max_lane: float,
+        halting_in_range: float,
     ) -> None:
         self._writer.writerow(
             [
@@ -89,6 +91,7 @@ class TrafficStepLogger:
                 float(sat_green_ratio_mean),
                 float(sat_x_int),
                 float(sat_x_max_lane),
+                float(halting_in_range),
             ]
         )
         self._rows_since_flush += 1
