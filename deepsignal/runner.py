@@ -39,6 +39,7 @@ from deepsignal.metrics import (
     SAT_X_CLIP,
     TlsEpisodeMetrics,
 )
+from deepsignal.model_manager import LMStudioModelManager
 from deepsignal.net_utils import collect_tls_locations, export_tls_locations, resolve_net_path
 from deepsignal.result_logger import EpisodeMetricsLogger
 from deepsignal.session import SumoSession
@@ -338,11 +339,42 @@ def run_benchmark(
     total_episodes = len(model_cfg.models) * sum(len(s.tls_targets or []) for s in scenario_cfg.scenarios) * len(seed_list)
     completed_episodes = 0
 
+    # 初始化模型管理器
+    model_manager: LMStudioModelManager | None = None
+    if model_cfg.lmstudio and model_cfg.lmstudio.base_url:
+        model_manager = LMStudioModelManager(model_cfg.lmstudio.base_url)
+        logger.info("模型管理器已初始化")
+
     try:
-        for model in model_cfg.models:
+        for model_index, model in enumerate(model_cfg.models):
             model_label = _model_label(model)
             model_dir = _safe_component(model_label)
             model_results: dict[str, dict[str, Any]] = {}
+            
+            # 模型预热（仅对lmstudio provider的模型）
+            is_lmstudio_model = getattr(model, "provider", None) == "lmstudio"
+            model_warmed_up = False
+            if is_lmstudio_model and model_manager is not None:
+                model_id = getattr(model, "model_id", None)
+                if model_id:
+                    logger.info(f"========== 预热模型 [{model_index + 1}/{len(model_cfg.models)}]: {model_label} ==========")
+                    
+                    # 获取warmup配置
+                    warmup_timeout = float(os.getenv("DEEPSIGNAL_MODEL_WARMUP_TIMEOUT", "60") or 60)
+                    
+                    # 预热模型（触发JIT加载）
+                    success = model_manager.prepare_and_warmup(
+                        model_id=model_id,
+                        warmup_max_wait=warmup_timeout
+                    )
+                    
+                    if success:
+                        model_warmed_up = True
+                        logger.info(f"✓ 模型 {model_label} 已就绪，开始评估")
+                    else:
+                        logger.warning(f"✗ 模型 {model_label} 预热失败，但将尝试继续评估")
+                else:
+                    logger.warning(f"模型 {model_label} 没有model_id，跳过预热")
             for scenario in scenario_cfg.scenarios:
                 if not scenario.tls_targets:
                     raise ValueError(
@@ -553,6 +585,19 @@ def run_benchmark(
                     aggregated["by_seed"] = by_seed
                 model_results[scenario.id] = aggregated
             results[model_label] = model_results
+            
+            # 标记模型评估完成
+            if is_lmstudio_model and model_manager is not None and model_warmed_up:
+                model_id = getattr(model, "model_id", None)
+                if model_id:
+                    logger.info(f"========== 完成模型 [{model_index + 1}/{len(model_cfg.models)}]: {model_label} ==========")
+                    model_manager.finish_model(model_id)
+                    
+                    # 等待一小段时间，给LM Studio时间进行内存管理
+                    pause_between_models = float(os.getenv("DEEPSIGNAL_MODEL_PAUSE_SECONDS", "3") or 3)
+                    if pause_between_models > 0 and model_index < len(model_cfg.models) - 1:
+                        logger.info(f"等待 {pause_between_models} 秒后继续下一个模型...")
+                        time.sleep(pause_between_models)
     finally:
         if metrics_logger is not None:
             try:
