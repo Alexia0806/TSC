@@ -456,6 +456,9 @@ class PhaseDurationPromptController(Controller):
     def __init__(self, model: LMStudioModel | LocalSafetensorsModel, *, fallback: Controller | None = None):
         self.model = model
         self.fallback = fallback
+        # Track per-tls phase decisions so we only call LLM once per phase and apply at phase end.
+        self._pending_actions: dict[str, dict[str, Any]] = {}
+        self._last_phase_called: dict[str, int] = {}
 
     def decide(self, session) -> dict[str, Any]:  # noqa: ANN001
         llm_triggers = 0
@@ -482,6 +485,8 @@ class PhaseDurationPromptController(Controller):
             }
         decision_interval_s = float(session.scenario.decision_interval)
         decision_interval_s = decision_interval_s if decision_interval_s > 0 else 1.0
+        trigger_window_s = 10.0
+        min_phase_duration_s = 10
 
         def _round_duration(duration_s: int) -> int:
             step = int(round(decision_interval_s))
@@ -515,12 +520,42 @@ class PhaseDurationPromptController(Controller):
         timeout_s = min(float(self.model.timeout_s), think_timeout_s) if getattr(self.model, "timeout_s", None) else think_timeout_s
 
         for tls_id_str in targets:
+            # Apply pending action at phase end (or later) if scheduled.
+            pending = self._pending_actions.get(tls_id_str)
+            if isinstance(pending, dict):
+                apply_at = float(pending.get("apply_at", -1.0))
+                if apply_at >= 0.0 and now + 1e-6 >= apply_at:
+                    action = pending.get("action")
+                    if isinstance(action, dict):
+                        actions.append(action)
+                    self._pending_actions.pop(tls_id_str, None)
+                    continue
+
+            # Only trigger LLM once per phase, near phase end.
+            try:
+                current_phase = int(session.conn.trafficlight.getPhase(tls_id_str))
+            except Exception:  # noqa: BLE001
+                current_phase = 0
+            try:
+                next_switch = float(session.conn.trafficlight.getNextSwitch(tls_id_str))
+            except Exception:  # noqa: BLE001
+                next_switch = now
+            remaining = max(0.0, next_switch - now)
+            if remaining <= 0.0:
+                continue
+            if self._last_phase_called.get(tls_id_str) == current_phase or remaining > trigger_window_s:
+                continue
+
             scenario_desc, state_desc, phase_count, selectable_phases = session.get_tls_prompt_context(tls_id_str)
             if not selectable_phases:
                 fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    actions.append(fallback_action)
+                    self._pending_actions[tls_id_str] = {
+                        "apply_at": next_switch,
+                        "action": fallback_action,
+                    }
+                    self._last_phase_called[tls_id_str] = current_phase
                 continue
             user_prompt = (
                 f"决策间隔：{int(round(decision_interval_s))}秒\n\n"
@@ -557,7 +592,11 @@ class PhaseDurationPromptController(Controller):
                 fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    actions.append(fallback_action)
+                    self._pending_actions[tls_id_str] = {
+                        "apply_at": next_switch,
+                        "action": fallback_action,
+                    }
+                    self._last_phase_called[tls_id_str] = current_phase
                 continue
             except Exception as exc:  # noqa: BLE001
                 think_time_s += time.monotonic() - start
@@ -574,7 +613,11 @@ class PhaseDurationPromptController(Controller):
                 fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    actions.append(fallback_action)
+                    self._pending_actions[tls_id_str] = {
+                        "apply_at": next_switch,
+                        "action": fallback_action,
+                    }
+                    self._last_phase_called[tls_id_str] = current_phase
                 continue
 
             phase_id, duration_s = parsed
@@ -582,27 +625,37 @@ class PhaseDurationPromptController(Controller):
                 fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    actions.append(fallback_action)
+                    self._pending_actions[tls_id_str] = {
+                        "apply_at": next_switch,
+                        "action": fallback_action,
+                    }
+                    self._last_phase_called[tls_id_str] = current_phase
                 continue
             if phase_id not in set(selectable_phases):
                 fallback_used = True
                 fallback_action = _fallback_action(tls_id_str)
                 if isinstance(fallback_action, dict):
-                    actions.append(fallback_action)
+                    self._pending_actions[tls_id_str] = {
+                        "apply_at": next_switch,
+                        "action": fallback_action,
+                    }
+                    self._last_phase_called[tls_id_str] = current_phase
                 continue
 
-            min_duration_s = max(1, int(round(decision_interval_s)))
-            duration_s = max(min_duration_s, min(int(duration_s), 90))
+            duration_s = max(min_phase_duration_s, min(int(duration_s), 90))
             duration_s = _round_duration(duration_s)
+            duration_s = max(min_phase_duration_s, duration_s)
             parse_success += 1
-            actions.append(
-                {
+            self._pending_actions[tls_id_str] = {
+                "apply_at": next_switch,
+                "action": {
                     "tls_id": tls_id_str,
                     "action_type": "phase_select",
                     "phase_id": int(phase_id),
                     "duration_s": int(duration_s),
-                }
-            )
+                },
+            }
+            self._last_phase_called[tls_id_str] = current_phase
 
         return {
             "actions": actions,

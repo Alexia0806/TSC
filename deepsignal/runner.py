@@ -849,7 +849,8 @@ def _run_episode(
                                     pass
             except Exception as exc:  # noqa: BLE001
                 logger.warning("apply_action failed, skipping action: {}", exc)
-        state = session.step(int(session.scenario.decision_interval))
+        # 1-second control loop to check phase status and apply pending actions precisely.
+        state = session.step(1)
         if progress_cb is not None:
             try:
                 progress_cb()
