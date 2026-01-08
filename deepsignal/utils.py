@@ -13,7 +13,7 @@ def utc_now_iso() -> str:
 
 
 def make_run_id(prefix: str = "run") -> str:
-    ts = datetime.now(tz=timezone.utc).strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     suffix = "".join(random.choices(string.ascii_lowercase + string.digits, k=6))
     return f"{prefix}_{ts}_{suffix}"
 
