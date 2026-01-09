@@ -354,7 +354,7 @@ def run_benchmark(
             # 模型预热（仅对lmstudio provider的模型）
             is_lmstudio_model = getattr(model, "provider", None) == "lmstudio"
             model_warmed_up = False
-            if is_lmstudio_model and model_manager is not None:
+            if is_lmstudio_model and model_manager is not None and not getattr(model, "skip_warmup", False):
                 model_id = getattr(model, "model_id", None)
                 if model_id:
                     logger.info(f"========== 预热模型 [{model_index + 1}/{len(model_cfg.models)}]: {model_label} ==========")
@@ -375,6 +375,8 @@ def run_benchmark(
                         logger.warning(f"✗ 模型 {model_label} 预热失败，但将尝试继续评估")
                 else:
                     logger.warning(f"模型 {model_label} 没有model_id，跳过预热")
+            elif is_lmstudio_model and getattr(model, "skip_warmup", False):
+                logger.info(f"跳过模型预热: {model_label}")
             for scenario in scenario_cfg.scenarios:
                 if not scenario.tls_targets:
                     raise ValueError(

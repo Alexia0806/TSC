@@ -555,7 +555,8 @@ class PhaseDurationPromptController(Controller):
                         "apply_at": next_switch,
                         "action": fallback_action,
                     }
-                    self._last_phase_called[tls_id_str] = current_phase
+                # Even if fallback provides no action (fixed-time), avoid retrying within the same phase.
+                self._last_phase_called[tls_id_str] = current_phase
                 continue
             user_prompt = (
                 f"决策间隔：{int(round(decision_interval_s))}秒\n\n"
@@ -596,7 +597,8 @@ class PhaseDurationPromptController(Controller):
                         "apply_at": next_switch,
                         "action": fallback_action,
                     }
-                    self._last_phase_called[tls_id_str] = current_phase
+                # Even if fallback provides no action (fixed-time), avoid retrying within the same phase.
+                self._last_phase_called[tls_id_str] = current_phase
                 continue
             except Exception as exc:  # noqa: BLE001
                 think_time_s += time.monotonic() - start
@@ -617,7 +619,8 @@ class PhaseDurationPromptController(Controller):
                         "apply_at": next_switch,
                         "action": fallback_action,
                     }
-                    self._last_phase_called[tls_id_str] = current_phase
+                # Even if fallback provides no action (fixed-time), avoid retrying within the same phase.
+                self._last_phase_called[tls_id_str] = current_phase
                 continue
 
             phase_id, duration_s = parsed
@@ -629,7 +632,8 @@ class PhaseDurationPromptController(Controller):
                         "apply_at": next_switch,
                         "action": fallback_action,
                     }
-                    self._last_phase_called[tls_id_str] = current_phase
+                # Even if fallback provides no action (fixed-time), avoid retrying within the same phase.
+                self._last_phase_called[tls_id_str] = current_phase
                 continue
             if phase_id not in set(selectable_phases):
                 fallback_used = True
@@ -639,7 +643,8 @@ class PhaseDurationPromptController(Controller):
                         "apply_at": next_switch,
                         "action": fallback_action,
                     }
-                    self._last_phase_called[tls_id_str] = current_phase
+                # Even if fallback provides no action (fixed-time), avoid retrying within the same phase.
+                self._last_phase_called[tls_id_str] = current_phase
                 continue
 
             duration_s = max(min_phase_duration_s, min(int(duration_s), 90))

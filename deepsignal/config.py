@@ -65,6 +65,7 @@ class ModelSpec:
     model_id: str | None = None
     algo: str | None = None
     highlight: bool = False
+    skip_warmup: bool = False
     params: dict[str, Any] = field(default_factory=dict)
 
     def validate(self) -> None:
@@ -163,6 +164,7 @@ def load_models_config(path: str | Path) -> ModelsConfig:
             model_id=model_id,
             algo=algo,
             highlight=bool(raw.get("highlight") or False),
+            skip_warmup=bool(raw.get("skip_warmup") or False),
             params=dict(raw.get("params") or {}),
         )
         spec.validate()
