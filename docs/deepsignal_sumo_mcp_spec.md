@@ -262,3 +262,18 @@ models:
     provider: "baseline"
     algo: "max_pressure"
 ```
+
+
+| Model | Format Success Rate (%) | Avg Queue Vehicles | Avg Delay per Vehicle (s) | Throughput (veh/min) | Avg Response Time (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| DeepSignal-CyclePlan-4B-V1 F16 (thinking, Ours) | 100.0 | 3.504 | 27.74 | 8.611 | 4.351 |
+| GLM-4.7-Flash (thinking) | 100.0 | 7.323 | 29.422 | 8.567 | 36.388 |
+| DeepSignal-CyclePlan-4B-V1 Q4_K_M (thinking, Ours) | 98.1 | 4.783 | 29.891 | 7.722 | 21.674 |
+| Qwen3-30B-A3B | 97.1 | 6.938 | 31.135 | 7.578 | 7.885 |
+| LightGPT-8B-Llama3 | 68.0 | 5.026 | 31.266 | 7.380 | 167.373 |
+| GPT-OSS-20B (thinking) | 65.4 | 6.289 | 31.947 | 7.247 | 4.919 |
+| Qwen3-4B (thinking) | 54.1 | 10.060 | 48.895 | 7.096 | 122.333 |
+| **qwen35_9b_5.29 (thinking, Ours)** | **92.26** | **10.10** | **10.34** | **18.75** | **8.11** |
+| **qwen35_9_5.31 (thinking, Ours)** | **92.09** | **11.15** | **11.75** | **19.49** | **8.52** |
+**fp16.20260519 (thinking, Ours)** | **100.00** | **9.69** | **9.24** | **18.84** | **1.39** |
+| **qwen35_9_6.2 (thinking, Ours)** | **100.00** | **9.60** | **9.15** | **18.83** | **3.01** |
